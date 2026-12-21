@@ -15,6 +15,8 @@ GAME = SCRIPTS / "mobile/game"
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     cmd = parser.add_subparsers(dest="action", required=True)
+    cmd.add_parser("close", help="结束本轮前台手游，再退出空闲 PlayCover")
+    cmd.add_parser("close-host", help="只退出空闲 PlayCover")
     cmd.add_parser("read")
     cmd.add_parser("shot").add_argument("file", type=run_path)
     for action, count in (("click", 2), ("drag", 4)):
@@ -22,6 +24,9 @@ def main():
     args = parser.parse_args()
     with (ROOT / "GAME_CONTROL.lock").open("a") as lock, tempfile.TemporaryDirectory() as tmp:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        if args.action in ("close", "close-host"):
+            subprocess.run([GAME, args.action], check=True)
+            return
         window = subprocess.check_output([GAME, "get"], text=True).strip()
         frame = Path(tmp) / "screen.jpg"
         subprocess.run(["/usr/sbin/screencapture", "-x", "-o", "-l", window, "-t", "jpg", frame], check=True)

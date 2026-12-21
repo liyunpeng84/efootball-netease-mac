@@ -23,7 +23,7 @@ python3 -B scripts/game_power.py status
 1. `python3 -B scripts/dashen_ios.py open` 后用 `read` 读取文字。需要时用 `open --fit` 恢复 1478 × 860。确认实况足球圈，避开名称带 Online 的其他圈。
 2. 打开“玩必备”，用 `hub` 查签到，待签到才用 `sign`，再查一次。用 `wallet` 查人品值与任务，`video` 查视频福利。依据可见计数和领取回执判断，不能用等待时长推算。
 3. 短视频看实际完成条数。观赛从官方直播进入，返回福利中心核对各档时长、已完成状态和可领取按钮。领取后复查积分变化。
-4. 兑换前核对卡片、价格、库存、次数、余额和授权。断线先查获奖记录。登录、下载和充值提示停下。用 `close` 退出并核对进程。
+4. 兑换前核对卡片、价格、库存、次数、余额和授权。断线先查获奖记录。登录、下载和充值提示停下。领取结束且本轮独占时，运行 `python3 -B scripts/dashen_ios.py close` 先退出大神，再[退出空闲的 PlayCover](mobile.md#退出手游和-playcover)。若还有其他任务或正在安装应用，改用 `close-app` 只退大神。核对两个进程再汇报。
 
 ## 易球用 BlueStacks Air
 

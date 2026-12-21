@@ -1,11 +1,47 @@
 import AppKit
 import CoreGraphics
+let args = CommandLine.arguments
+let containers = NSHomeDirectory() + "/Library/Containers/io.playcover.PlayCover/Applications/"
+
+func quitAndWait(_ app: NSRunningApplication) {
+    guard app.terminate() else { print("退出请求失败"); exit(5) }
+    for _ in 0..<60 {
+        RunLoop.current.run(until: Date().addingTimeInterval(0.1))
+        if app.isTerminated { return }
+    }
+    print("应用尚未退出，请检查窗口")
+    exit(5)
+}
+
+if args.count == 2 && ["close", "close-host"].contains(args[1]) {
+    let workspace = NSWorkspace.shared
+    if args[1] == "close" {
+        let games = workspace.runningApplications.filter {
+            $0.executableURL?.path.hasPrefix(containers + "com.netease.pes.app/PesMobile") == true
+        }
+        if !games.isEmpty {
+            guard games.count == 1, games[0].isActive else { print("请核对手游前台"); exit(3) }
+            quitAndWait(games[0])
+            print("手游已退出")
+        }
+    }
+    let hosts = NSRunningApplication.runningApplications(withBundleIdentifier: "io.playcover.PlayCover")
+    if hosts.isEmpty { print("PlayCover 未运行"); exit(0) }
+    guard hosts.count == 1, hosts[0].executableURL?.lastPathComponent == "PlayCover",
+          !workspace.runningApplications.contains(where: {
+              $0.executableURL?.path.hasPrefix(containers) == true ||
+              $0.bundleURL?.path.hasPrefix(containers) == true
+          }) else { print("PlayCover 仍有应用或实例待核对，已保留"); exit(4) }
+    quitAndWait(hosts[0])
+    print("PlayCover 已退出")
+    exit(0)
+}
+
 let matches = NSWorkspace.shared.runningApplications.filter { $0.executableURL?.path.contains("com.netease.pes.app/PesMobile") == true }
  guard matches.count == 1 else {exit(2)}
 let pid = matches[0].processIdentifier
 guard let app=NSRunningApplication(processIdentifier:pid),app.executableURL?.path.contains("com.netease.pes.app/PesMobile") == true else {exit(2)}
 let raw = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String:Any]] ?? []
-let args=CommandLine.arguments
 if args.count==1 {print("screen",CGPreflightScreenCaptureAccess(),"ax",AXIsProcessTrusted(),raw.count,app.isActive)}
 
 for win in raw {

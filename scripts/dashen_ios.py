@@ -9,7 +9,7 @@ import tempfile
 import time
 from coach_tools import session
 from game_power import OCR
-from runtime_paths import run_path
+from runtime_paths import ROOT, SCRIPTS, exclusive, run_path
 
 BUNDLE = 'com.netease.godlike'
 APP = Path.home()/'Library/Containers/io.playcover.PlayCover/Applications'/(BUNDLE+'.app')
@@ -83,6 +83,11 @@ def action(cmd,args):
                 if (b['Width'],b['Height'])!=(1478,860):
                     raise RuntimeError('无法恢复实测尺寸，请重新核对页面')
     if cmd=='close':
+        with exclusive(ROOT / 'GAME_CONTROL.lock'):
+            action('close-app', args)
+            subprocess.run([SCRIPTS/'mobile/game', 'close-host'], check=True)
+        return
+    if cmd=='close-app':
         pid=window()['pid']
         def alive():
             r=subprocess.run(['ps','-p',str(pid),'-o','comm='],capture_output=True,text=True)
@@ -162,7 +167,7 @@ if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__)
     sub=p.add_subparsers(dest='command',required=True)
     sub.add_parser('open').add_argument('--fit',action='store_true')
-    for name in ('read','close','hub','wallet','video','sign'):
+    for name in ('read','close','close-app','hub','wallet','video','sign'):
         sub.add_parser(name)
     sub.add_parser('shot').add_argument('file',type=run_path)
     sub.add_parser('tap').add_argument('label')
