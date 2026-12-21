@@ -64,6 +64,24 @@ class PeakTests(unittest.TestCase):
         screen = menu(("请选择参赛模式", 554, 204), ("单场比赛", 559, 347), ("连续比赛", 559, 411))
         self.assertEqual(peak.batch_menu(screen), Decision("choose-continuous", (559, 411)))
 
+    def test_selector_uses_its_own_quota_and_requires_a_verified_partial_button(self):
+        heading = ("教练天梯巅峰赛", 234, 74)
+        home = menu(heading, ("本周可参资场次：16", 180, 194))
+        self.assertTrue(peak.peak_home(home))
+        self.assertEqual(peak.quota(home), 16)
+        dialog = [heading, ("本周可参赛场次：1", 180, 194), ("连续比赛", 560, 190),
+                  ("一步", 567, 370), ("返回", 560, 431)]
+        self.assertIsNone(peak.quota(menu(*dialog)))
+        screen = menu(*dialog, ("当前剩余参赛场次：16", 560, 260), ("5/5", 761, 305))
+        self.assertEqual(peak.quota(screen), 16)
+        self.assertIsNone(peak.batch_confirmation(screen))
+        screen.image.paste((0, 174, 219), (405, 354, 512, 387))
+        self.assertEqual(peak.batch_confirmation(screen), (567, 370))
+        game, log = Mock(), Mock(data={"before": {"remaining": 15}, "batches": []})
+        with patch.object(peak, "navigate", return_value=(screen, None)), self.assertRaisesRegex(RuntimeError, "先对账"):
+            peak.begin_batch(game, log)
+        game.action.assert_not_called()
+
     def test_reconciliation_waits_for_committed_quota(self):
         credit = {"number": 1, "before": 20, "matches": 3}
         heading = ("教练天梯巅峰赛", 234, 74)

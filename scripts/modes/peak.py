@@ -22,8 +22,15 @@ DIGITS = r"(\d{1,2})"
 HISTORY_CELLS = (72, 132, 189, 249, 309)
 
 
+def selector_quota(screen):
+    return ladder.number(screen.value(r"剩余参赛场次[:：]?" + DIGITS + r"$", (325, 242, 807, 285)))
+
+
 def quota(screen):
-    return ladder.number(screen.value(r"本周可参赛场次[:：]?" + DIGITS, (85, 172, 332, 217)))
+    # The selector can obscure the last digit of the home counter.
+    if screen.has(r"^连续比赛$", (455, 150, 684, 231)):
+        return selector_quota(screen)
+    return ladder.number(screen.value(r"本周可参[赛资]场次[:：]?" + DIGITS + r"$", (85, 172, 332, 217)))
 
 
 def peak_home(screen):
@@ -85,13 +92,30 @@ def batch_menu(screen):
     return WAIT
 
 
+def batch_confirmation(screen):
+    point = screen.point(r"^下一步[>›〉]?$", PRIMARY)
+    if point:
+        return point
+    # Vision can omit 下 on the cyan button. Require the selector and its footer too.
+    partial = screen.point(r"^一步$", (530, 354, 591, 388))
+    if (partial and batch_menu(screen).page == "batch-selector" and selector_quota(screen) is not None
+            and screen.has(r"^返回$", (497, 411, 624, 460))
+            and coach_advance.color_fraction(screen.image, (405, 354, 512, 387),
+                                            lambda r, g, b: r < 70 and g > 130 and b > 195) > 0.8):
+        return partial
+    return None
+
+
 def begin_batch(game, log):
     screen, _ = navigate(game, log, batch_menu, {"batch-selector"}, 55)
     for _ in range(3):
-        remaining = screen.value(r"剩余参赛场次[:：]?" + DIGITS, (325, 242, 807, 285))
+        remaining = selector_quota(screen)
         selection = screen.value(r"^([1-5]/[1-5])$", (725, 289, 796, 326))
         if remaining is None or not selection:
             raise RuntimeError("读不到连续比赛弹窗的周名额或本组场数")
+        previous = (log.data["batches"] or [log.data["before"]])[-1]["remaining"]
+        if remaining != previous:
+            raise RuntimeError("弹窗剩余名额与上次核对值不符，需先对账")
         selected, maximum = map(int, selection.split("/"))
         settled = sum(batch["matches"] for batch in log.data["batches"])
         target = min(maximum, 5, log.data["target"] - settled, int(remaining))
@@ -106,7 +130,7 @@ def begin_batch(game, log):
         screen = game.capture()
     else:
         raise RuntimeError("连续比赛场数未确认")
-    confirm = screen.point(r"^下一步[>›〉]?$", PRIMARY)
+    confirm = batch_confirmation(screen)
     if not confirm:
         raise RuntimeError("找不到连续比赛弹窗的下一步")
     event = log.event("intent", "start-batch", game.image, point=confirm, matches=target)
