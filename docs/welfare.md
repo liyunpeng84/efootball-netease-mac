@@ -1,0 +1,37 @@
+# 查进度与领取福利
+
+[首页](../README.md) · [环境准备](setup.md) · [PC 比赛](pc.md)
+
+大神和易球可以各自使用。先约定目标，例如“只查还有什么可领”“只领免费资金包”或“查官方观赛进度”。未指定兑换范围时只查。每次操作都重新核对应用、角色、商品和可用次数。
+
+## 先检查占用
+
+```sh
+lsof .local/GAME_CONTROL.lock
+pgrep -fl 'run_matches\.py|coach_advance\.py|mobile\.py|league\.py|challenge\.py|dashen_ios\.py|android_welfare\.py'
+python3 -B scripts/game_power.py status
+```
+
+锁文件可以长期存在。进程、前台窗口、其他任务状态和最后一条记录要一起看。福利和手游跨步骤操作不会一直持锁。有人使用就等，遇到中断先确认属于哪一轮。不要按进程名批量退出。
+
+## 查赛果与续跑
+
+在 `.local/runs/` 找到原轮次，看 `progress.json`、最后一条 `events.jsonl` 和结算图。巅峰按组结算和剩余名额核对。开球、申请、等待时长均不能证明完成。对账无误后用原参数加 `--run-dir` [接续比赛](pc.md)。只查进度无需打开应用。
+
+## 网易大神用 PlayCover
+
+1. `python3 -B scripts/dashen_ios.py open` 后用 `read` 读取文字。需要时用 `open --fit` 恢复 1478 × 860。确认实况足球圈，避开名称带 Online 的其他圈。
+2. 打开“玩必备”，用 `hub` 查签到，待签到才用 `sign`，再查一次。用 `wallet` 查人品值与任务，`video` 查视频福利。依据可见计数和领取回执判断，不能用等待时长推算。
+3. 短视频看实际完成条数。观赛从官方直播进入，返回福利中心核对各档时长、已完成状态和可领取按钮。领取后复查积分变化。
+4. 兑换前核对卡片、价格、库存、次数、余额和授权。断线先查获奖记录。登录、下载和充值提示停下。用 `close` 退出并核对进程。
+
+## 易球用 BlueStacks Air
+
+```sh
+python3 -B scripts/android_welfare.py open
+python3 -B scripts/android_welfare.py read
+python3 -B scripts/android_welfare.py tap 福利
+python3 -B scripts/android_welfare.py read
+```
+
+确认顶部选中“实况足球”。核对签到和余额。用 `scroll down` 翻页，逐个查看详情，`back` 返回。卡片重排后重新读取。可按需查每日资金包、周金币礼包、月礼包、经纪人和经验值等。预览可能省略混合道具，进详情读完所有内容，再按物品、G 单价、总预算和份数筛选。确认回执、余额与剩余份数后再处理下一项。确认没有其他任务或 ADB 客户端在使用后退出蓝叠。安卓大神和 WebView 是旧版兼容工具。易球不需要调整渲染设置。

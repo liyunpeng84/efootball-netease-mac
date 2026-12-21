@@ -23,7 +23,7 @@ def row(seconds, button, points=30, watched=None):
 class VideoRewardsTests(unittest.TestCase):
     def test_compact_board_rejects_a_reward_covered_by_the_exchange_header(self):
         screen = [node("大神", (0, 0, 1080, 1920)),
-                  node("12月实况积分收益：3110", (126, 179, 654, 251)),
+                  node("12月实况积分收益：1000", (126, 179, 654, 251)),
                   node("去兑换", (854, 191, 978, 239)),
                   node("每日累计观看1分钟比赛", (178, 172, 606, 214)),
                   node("已完成60/60", (312, 234, 510, 276)), node("20", (234, 234, 280, 276)),
@@ -100,7 +100,7 @@ class VideoRewardsTests(unittest.TestCase):
 
 
 class WelfareRendererTests(unittest.TestCase):
-    def test_scoped_setting_restores_on_error_and_nightly_owner_survives_a_retry(self):
+    def test_scoped_setting_restores_on_error_and_manual_owner_survives_a_retry(self):
         value = ["Default"]
         def select(current, box, desired):
             self.assertEqual(value[0], current)
@@ -121,7 +121,7 @@ class WelfareRendererTests(unittest.TestCase):
             webview.prepare()
             webview.prepare()
             with webview.temporary_renderer():
-                self.assertEqual(webview.saved()["owner"], "night")
+                self.assertEqual(webview.saved()["owner"], "manual")
             self.assertEqual(value[0], "Enabled")
             value[0] = "Disabled"
             with self.assertRaisesRegex(RuntimeError, "其他操作"):

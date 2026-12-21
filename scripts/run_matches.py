@@ -140,13 +140,13 @@ def run_mode(directory, mode, target, options, play):
         return log.data
 
 
-def main():
+def main(before_match=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("mode", choices=["ladder", "tour", "peak", "challenge", "promotion", "championship"],
                         help="普通天梯、巡回、巅峰、分组挑战、晋级之路、冠军赛")
     parser.add_argument("--run-dir", type=run_path, help="默认自动建目录，续跑时指定原目录")
     goal = parser.add_mutually_exclusive_group()
-    goal.add_argument("--points", type=int, help="巡回总活动积分目标，默认 18000")
+    goal.add_argument("--points", type=int, help="巡回总活动积分目标")
     goal.add_argument("--matches", type=int, help="巡回、分组挑战、晋级指定场数，或巅峰、冠军赛场数上限")
     goal.add_argument("--before-top", action="store_true", help="晋级只踢低于顶尖球员的关卡")
     parser.add_argument("--reward-ratings", help="核对晋级奖励卡面后填写三组评分，如 81+82,80+81,83+82")
@@ -164,6 +164,10 @@ def main():
         parser.error("--points、--probe-intro 仅适用于 tour")
     if args.event and args.mode not in {"tour", "challenge"}:
         parser.error("--event 适用于 tour 或 challenge")
+    if args.mode == "tour" and not (args.matches or args.points):
+        parser.error("巡回请指定 --points 或 --matches")
+    if args.mode == "peak" and not (args.matches or args.inspect):
+        parser.error("巅峰请指定 --matches 或 --inspect")
     if args.points is not None and args.points < 1:
         parser.error("--points 须为正整数")
     if args.matches is not None and (args.matches < 1 or args.mode == "ladder" or
@@ -181,17 +185,15 @@ def main():
         directory = Path(tempfile.mkdtemp(prefix=prefix, dir=ROOT / "runs"))
     print(f"轮次目录 {directory.resolve()}", file=sys.stderr, flush=True)
     try:
-        # Check today's task before the first new match, never divert an in-flight match.
-        if not args.inspect and not (directory / "progress.json").exists():
-            from daily_ladder import ensure_prechecked, today
-            ensure_prechecked(today())
+        if before_match and not args.inspect and not (directory / "progress.json").exists():
+            before_match()
         if args.mode == "ladder":
             result = run_one(directory)
         elif args.mode == "tour":
             from modes import tour
             options = {"goal": "matches" if args.matches else "points",
                        "event": normalize(args.event) if args.event else None, "probe_intro": args.probe_intro}
-            result = run_mode(directory, "tour", args.matches or args.points or 18000, options, tour.play)
+            result = run_mode(directory, "tour", args.matches or args.points, options, tour.play)
         elif args.mode == "challenge":
             from modes import challenge
             options = {"goal": "matches" if args.matches else "event",
@@ -200,7 +202,7 @@ def main():
         elif args.mode == "promotion":
             from functools import partial
             from modes import promotion
-            options = {"reward": "maximum-sum"}
+            options = {"reward": "maximum-sum" if (ROOT / "highest-total.enabled").is_file() else "manual"}
             options.update({"until_before": "顶尖球员"} if args.before_top else {"goal": "matches"})
             play = partial(promotion.play,ratings=args.reward_ratings,tie=args.tie_choice)
             result = run_mode(directory, "promotion", args.matches or 1, options, play)

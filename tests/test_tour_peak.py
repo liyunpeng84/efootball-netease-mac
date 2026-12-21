@@ -11,8 +11,8 @@ from test_ladder_run import menu
 
 
 class TourTests(unittest.TestCase):
-    def test_match_probe_can_start_above_the_default_points_target(self):
-        state = {"target": 18000, "latest_points": 18820, "matches": [], "options": {"goal": "points"}}
+    def test_match_probe_can_start_above_the_requested_points_target(self):
+        state = {"target": 1000, "latest_points": 1100, "matches": [], "options": {"goal": "points"}}
         self.assertTrue(tour.goal_reached(state))
         state.update(target=1, options={"goal": "matches"})
         self.assertFalse(tour.goal_reached(state))
@@ -46,7 +46,7 @@ class PeakTests(unittest.TestCase):
         score = dict(home="中国", away="阿森纳", goals=[2, 1], penalties=None)
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            date = "2026-12-07T"
+            date = "2000-01-01T"
             for index, clock in enumerate(("01:00", "01:15"), 1):
                 directory = root / f"match-{index:02d}" / "individual-instructions"
                 directory.mkdir(parents=True)

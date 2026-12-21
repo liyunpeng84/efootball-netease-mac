@@ -47,3 +47,12 @@ class PromotionTests(unittest.TestCase):
         self.assertEqual([c["values"] for c in promotion.item_cards(menu(*words))], [[4],[4],[4]])
         words.append(("跳起", 153, 357))
         self.assertIsNone(promotion.item_cards(menu(*words)))
+
+    def test_manual_reward_waits_for_the_user(self):
+        game, log = Mock(), Mock()
+        log.data = {"pending": {}, "options": {"reward": "manual"}}
+        game.capture.return_value = menu(("增幅道具", 143, 96))
+        with patch.object(promotion, "finish_rewards", return_value=False):
+            with self.assertRaisesRegex(RuntimeError, "手动选择"):
+                promotion_rewards.advance(game, log)
+        game.action.assert_not_called()

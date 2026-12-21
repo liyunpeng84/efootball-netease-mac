@@ -1,6 +1,7 @@
-"""核对端游交接，办理网易大神的视频福利和易球成名 Club 的可见界面操作。"""
+"""办理网易大神的视频福利和易球成名 Club 的可见界面操作。"""
 
 import argparse
+import runtime_paths  # Keep Swift caches in this checkout.
 import re
 import subprocess
 import sys
@@ -15,26 +16,6 @@ CLUB = "com.Netease.BetaFanClub"
 DASHEN = "com.netease.gl"
 WEBVIEW = "com.android.webview"
 LAUNCHER = CLUB + "/com.fansclubtaro.MainActivity"
-
-
-def check_pc():
-    import daily_ladder
-
-    day = daily_ladder.today()
-    with daily_ladder.exclusive(daily_ladder.ROOT / "GAME_CONTROL.lock"):
-        state = daily_ladder.read_json(day / "legend-daily" / "progress.json")
-        closed = state.get("closed", {})
-        if (state.get("phase") != "complete" or closed.get("state") != "STOPPED"
-                or closed.get("processes") != []):
-            raise RuntimeError("当天端游尚未完成结算并退出")
-        if state.get("task", {}).get("state") not in {"claimed", "no-pending-mail"}:
-            raise RuntimeError("当天传奇之路奖励尚未核实")
-        matches = daily_ladder.matches(day)
-        if len(matches) < 2:
-            raise RuntimeError("当天不足两份普通天梯正式结算")
-        if daily_ladder.game_power.task_processes():
-            raise RuntimeError("端游或启动器仍在运行")
-    print(f"{day.name} 普通天梯 {len(matches)} 场，任务奖励已核对，端游已退出")
 
 
 def adb(*args):
@@ -89,17 +70,14 @@ def labels(node):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     actions = parser.add_subparsers(dest="action", required=True)
-    for name in ("ready", "open", "read", "back"):
+    for name in ("open", "read", "back"):
         actions.add_parser(name)
     actions.add_parser("video-daily", help="从大神视频福利补足短视频，领取并回读六档每日观赛奖励")
-    actions.add_parser("webview-prepare", help="进入安卓福利前临时启用此机已验证的渲染选项")
+    actions.add_parser("webview-prepare", help="进入安卓福利前临时调整 WebView 渲染选项")
     actions.add_parser("webview-restore", help="恢复并核对本轮记录的原渲染选项")
     actions.add_parser("tap").add_argument("text")
     actions.add_parser("scroll").add_argument("direction", choices=["up", "down"])
     args = parser.parse_args()
-    if args.action == "ready":
-        check_pc()
-        return
     connect(start=args.action == "open")
     if args.action in {"webview-prepare", "webview-restore"}:
         from dashen_webview import prepare, restore

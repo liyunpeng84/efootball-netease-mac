@@ -115,30 +115,32 @@ def current_task(game, log):
     raise RuntimeError("未能读清天梯赛任务或奖励，保留现场")
 
 
-def inspect(game, log):
+def inspect(game, log, *, refresh_if=None, claim=False):
     game.scanner = Screen.read
     first = game.capture()
     prior = log.data.get("task", {})
-    if prior.get("state") in {"complete", "claimed", "no-pending-mail"} and legend_inbox.is_inbox(first):
+    if claim and prior.get("state") in {"complete", "claimed", "no-pending-mail"} and legend_inbox.is_inbox(first):
         task = legend_inbox.collect(game, log, prior)
         log.save(log.phase, task=task)
         return task
     in_dialog = (log.data.get("refresh") in {"requested", "confirmed", "paid-skipped"} and refresh_dialog(first)) or (
         log.data.get("claim_requested") and reward_popup(first))
+    if in_dialog and ((refresh_dialog(first) and not refresh_if) or (reward_popup(first) and not claim)):
+        raise RuntimeError("有待处理的任务弹窗，请先核对原操作")
     if not in_dialog:
         navigate(game, log, open_task, {"ladder-daily-task"}, 105, retry_delays={"title-start": 12})
     screen, card = current_task(game, log)
     log.event("observed", "daily-task-before", game.image, **card)
-    if (card["state"] == "pending" and re.search(r"[经經][验驗]", card["reward"] or "")
+    if (refresh_if and card["state"] == "pending" and re.search(refresh_if, card["reward"] or "")
             and card["refresh"] and not log.data.get("refresh")):
         log.save(log.phase, refresh="requested", before_refresh=card)
-        log.event("click", "refresh-daily-xp", game.image, point=REFRESH)
+        log.event("click", "refresh-task", game.image, point=REFRESH)
         game.action(REFRESH)
         time.sleep(1)
         screen, card = current_task(game, log)
         if log.data.get("refresh") == "requested":
             log.save(log.phase, refresh="pressed")
-    if card["state"] == "claimable":
+    if claim and card["state"] == "claimable":
         point = screen.point(r"^(?:领取|领取奖励|领取报酬|点击领取)$", (60, 135, 1066, 550))
         log.save(log.phase, claim_requested=True)
         log.event("click", "claim-daily-reward", game.image, point=point, **card)
@@ -154,7 +156,7 @@ def inspect(game, log):
         for key in ("condition", "reward", "amount"):
             task[key] = task[key] or prev.get(key)
     log.save(log.phase, task=task, prechecked_at=log.data.get("prechecked_at") or now())
-    if task["state"] == "complete":
+    if claim and task["state"] == "complete":
         task = legend_inbox.collect(game, log, task)
         log.save(log.phase, task=task)
     return task

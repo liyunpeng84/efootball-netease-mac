@@ -35,7 +35,7 @@ class TournamentTests(unittest.TestCase):
             game.action.assert_not_called()
 
     def test_results_belong_to_pending_round_and_modal_precedes_background_schedule(self):
-        results = screen(("小组赛1", 124, 97), ("2026-12-0713:09:39", 558, 244),
+        results = screen(("小组赛1", 124, 97), ("2000-01-0112:00:00", 558, 244),
                          ("3:0", 561, 280), ("下一步>", 1047, 615))
         self.assertEqual(championship.round_results(results, "小组赛第1场").point, (1047, 615))
         self.assertIsNone(championship.round_results(results, "小组赛第2场"))

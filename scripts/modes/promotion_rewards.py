@@ -133,6 +133,9 @@ def advance(game, log, ratings=None, tie=None):
                 raise RuntimeError("需要核对晋级活动状态")
             time.sleep(0.6)
             continue
+        if log.data["options"]["reward"] == "manual":
+            log.event("review", "promotion-options", game.image, category=kind)
+            raise RuntimeError(f"请手动选择{kind}并前往下一页，再续跑原轮次")
         cards = promotion.item_cards(s) if kind == "增幅道具" else None
         if cards:
             choose(game, log, s, kind, cards)

@@ -7,8 +7,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from android_welfare import DASHEN, WEBVIEW, adb, require_app, screen
-from daily_ladder import exclusive
-from runtime_paths import ROOT
+from runtime_paths import ROOT, exclusive
 
 
 FLAG = "disable-gpu-rasterization"
@@ -101,7 +100,7 @@ def set_flag(current, bounds, desired):
 def saved():
     data = json.loads(RECORD.read_text())
     if (data.get("flag") != FLAG or data.get("original") not in STATES
-            or data.get("owner") not in {"night", "video"}):
+            or data.get("owner") not in {"manual", "video"}):
         raise RuntimeError("本轮 WebView 原值记录不完整")
     return data
 
@@ -145,7 +144,7 @@ def restore_original():
 
 def prepare():
     with exclusive(LOCK):
-        enable_for("night")
+        enable_for("manual")
 
 
 def restore():

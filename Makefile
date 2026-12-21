@@ -17,5 +17,5 @@ $(TOOLS): %: %.swift | .local/tmp
 test: build
 	PYTHONPATH=scripts $(PYTHON) -B -m unittest discover -s tests
 ifneq ($(wildcard .local/tests/test_*.py),)
-	PYTHONPATH=scripts:tests $(PYTHON) -B -m unittest discover -s .local/tests
+	PYTHONPATH=scripts:tests:.local $(PYTHON) -B -m unittest discover -s .local/tests
 endif

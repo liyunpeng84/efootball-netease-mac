@@ -79,7 +79,7 @@ class InstructionsTests(unittest.TestCase):
             match = Path(tmp)
             tactics = match / "individual-instructions"
             tactics.mkdir()
-            stamps = ["2026-12-07T07:00:00+08:00", "2026-12-07T07:00:31+08:00", "2026-12-07T07:00:38+08:00"]
+            stamps = ["2000-12-07T07:00:00+08:00", "2000-12-07T07:00:31+08:00", "2000-12-07T07:00:38+08:00"]
             events = [{"image": "kickoff.jpg", "page": "after-kickoff", "event": "verified", "time": stamps[0]},
                       {"image": "overview.jpg", "page": "verify-both-defensive-slots-after", "event": "observed",
                        "time": stamps[1]}]
@@ -96,7 +96,7 @@ class InstructionsTests(unittest.TestCase):
             saved = tactics / "progress.json"
             record = json.loads(saved.read_text())
             record["resume_evidence"] = "pitch.jpg"
-            record["updated_at"] = "2026-12-07T08:00:00+08:00"
+            record["updated_at"] = "2000-12-07T08:00:00+08:00"
             saved.write_text(json.dumps(record))
             self.assertIsNone(defense_times(match))
             (tactics / "pitch.jpg").touch()
@@ -162,7 +162,9 @@ class InstructionsTests(unittest.TestCase):
             game = Mock(image=match/"game.jpg", pinned=(10, 20, {"Width": 1280}))
             game.image.touch()
             game.capture.side_effect = views
-            self.assertEqual(ins.prepare(game, match, match/"STOP_TAPS"), "verified")
+            (match / "defense.enabled").touch()
+            with patch.object(ins, "ROOT", match):
+                self.assertEqual(ins.prepare(game, match, match/"STOP_TAPS"), "verified")
             state = json.loads((match/"individual-instructions/progress.json").read_text())
             self.assertEqual(state["phase"], "complete")
             self.assertEqual([s["name"] for s in state["picks"][ins.MAN]], ["中卫戊", "前锋丁"])
@@ -173,6 +175,15 @@ class InstructionsTests(unittest.TestCase):
             self.assertEqual(ins.prepare(game, match, match/"STOP_TAPS"), "verified")
             self.assertEqual(game.capture.call_count, last)
             self.assertIn("1/2", ins.verification_summary([match, match, match/"other"]))
+
+    def test_no_tactical_inputs_without_opt_in(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(ins, "ROOT", Path(tmp)):
+            path = Path(tmp)
+            game = Mock(image=path/"frame.jpg", pinned=(10, 20, {}))
+            game.image.touch()
+            game.capture.return_value = hud()
+            self.assertEqual(ins.prepare(game, path, path/"STOP_TAPS"), "disabled")
+            game.action.assert_not_called()
 
     def test_unknown_menu_and_pregame_are_not_credited(self):
         prematch = menu(("首发阵容", 170, 135), ("前往比赛", 1020, 614), ("球队阵容", 506, 614))

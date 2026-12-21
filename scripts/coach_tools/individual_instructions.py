@@ -371,6 +371,8 @@ def prepare(game, match_dir, stop_file):
     if stop_file.exists():
         raise RuntimeError("本场已停止，未启动个别指示")
     log = RunState(Path(match_dir) / "individual-instructions", mode="individual-instructions")
+    if log.phase == "disabled":
+        return "disabled"
     proof = log.data.get("overview_evidence")
     if log.phase == "complete" and proof and (log.directory / proof).is_file():
         return "verified"
@@ -405,6 +407,11 @@ def prepare(game, match_dir, stop_file):
                 time.sleep(0.6)
                 continue
             frame = log.event("verified", "after-kickoff", game.image)
+            if not (ROOT / "defense.enabled").is_file():
+                if not positive_clock(screen):
+                    raise RuntimeError("比赛已暂停，请核对前台并恢复比赛")
+                log.save("disabled", kickoff_evidence=frame["image"])
+                return "disabled"
             log.save(log.phase, kickoff_evidence=frame["image"])
         if log.phase not in {"returning", "returning-unavailable"} and screen.has(
             r"(?:本场|本模式|该模式|此模式|当前比赛).{0,15}(?:不支持|无法|禁止).{0,8}(?:个别指示|个人指示|调整战术)"
@@ -483,7 +490,7 @@ def resume_open_menu(game, match_dir, stop_file):
     if not record.is_file():
         return
     data = json.loads(record.read_text())
-    if not data.get("kickoff_evidence") or data["phase"] in {"complete", "unavailable"}:
+    if not data.get("kickoff_evidence") or data["phase"] in {"complete", "unavailable", "disabled"}:
         return
     game.scanner = Screen.read
     screen = game.capture()
