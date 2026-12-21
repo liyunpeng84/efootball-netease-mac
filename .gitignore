@@ -1,0 +1,24 @@
+# Publish only source, guides and repository metadata.
+/*
+!/.gitignore
+!/AGENTS.md
+!/README.md
+!/LICENSE
+!/Makefile
+!/requirements.txt
+!/docs/
+!/scripts/
+!/tests/
+/docs/*
+!/docs/*.md
+/scripts/**
+!/scripts/**/
+!/scripts/**/*.py
+!/scripts/**/*.swift
+!/scripts/**/*.applescript
+/tests/*
+!/tests/test_*.py
+.local/
+.venv/
+__pycache__/
+.DS_Store
