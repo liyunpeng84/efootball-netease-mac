@@ -10,7 +10,7 @@
 | --- | --- | --- |
 | 在 Mac 安装、更新端游，修复“立即下载” | [安装](docs/setup.md) · [更新与修复](docs/update.md) | 先查版本，按需校验差分，注册表人工核对 |
 | 踢一场天梯、巡回到指定分数、查巅峰名额 | [PC 比赛手册](docs/pc.md) | 按指定目标进场、结算、退出，可选双防守和晋级选卡 |
-| 手游挑战、队套超级联赛 | [iOS 手册](docs/mobile.md) · [退出手游和 PlayCover](docs/mobile.md#退出手游和-playcover) | 定位窗口、截图、识字与点击。需要 AI 看图判断 |
+| [手游巡回赛](docs/mobile.md#巡回赛)、挑战、队套超级联赛 | [iOS 手册](docs/mobile.md) · [退出手游和 PlayCover](docs/mobile.md#退出手游和-playcover) | 定位窗口、截图、识字与点击。需要 AI 看图判断 |
 | 查比赛进度、接着踢 | [轮次与续跑](docs/welfare.md#查赛果与续跑) | 读已有记录，核对结算，按原目标续跑 |
 | 网易大神签到、查人品值、短视频与观赛奖励 | [大神](docs/welfare.md#网易大神用-playcover) | 定位实况足球圈，核对计数与领取状态 |
 | 易球成名 Club 签到、查资金包、金币和道具礼包 | [易球](docs/welfare.md#易球用-bluestacks-air) | 按物品、价格和份数筛选，经授权再领 |
