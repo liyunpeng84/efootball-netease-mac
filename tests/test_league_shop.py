@@ -48,3 +48,23 @@ class LeagueShop(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 refresh(Mock(side_effect=frames),click,(1478,859))
             self.assertEqual(click.call_count,count)
+
+    @patch("league_shop.time.sleep")
+    def test_refresh_accepts_strength_variant_and_rechecks_balance(self, sleep):
+        team = screen("整体实カ", "＜返回", team=True)
+        def balance(amount):
+            return HOME + [dict(x=75, y=58, text=f"{amount}.0万")]
+        good, stale = balance(750), balance(1550)
+        click = Mock()
+        frames = [HOME]*2 + [team]*2 + [good, stale, good, good]
+        read = Mock(side_effect=frames)
+        self.assertEqual(refresh(read, click, (1478,859), 750), good)
+        self.assertEqual(read.call_count, len(frames))
+        self.assertEqual(click.call_count, 2)
+        with self.assertRaisesRegex(SystemExit, "不要重付"):
+            refresh(Mock(side_effect=[HOME]*2 + [team]*2 + [stale]*10), click, (1478,859), 750)
+        self.assertEqual(click.call_count, 4)
+
+    def test_no_squad_click_behind_away_receipt(self):
+        modal = screen("客场比赛", "该日程比分结果需等待主场队伍比赛。", "已为您推进下一个日程。", "确认")
+        self.assertIsNone(page_point(HOME + modal, False, (1478,859)))

@@ -93,3 +93,42 @@ class MobileWindow(unittest.TestCase):
             frame.paste("red",(1000*scale,756*scale,1200*scale,816*scale))
             normalized = mobile.preview_image(frame,(1280,800))
             self.assertEqual(normalized.getpixel((1100,718)),(255,0,0))
+
+
+class LeagueSchedule(unittest.TestCase):
+    @staticmethod
+    def words(*labels):
+        return [dict(text=name, x=90, y=64, w=100, h=30) for name in labels]
+
+    def test_away_requires_both_receipts_and_unique_confirmation(self):
+        words = self.words("客场比赛", "该日程比分结果需等待主场队伍比赛。", "已为您推进下一个日程。",
+                           "确认", "推进日程", "＜返回")
+        self.assertEqual(mobile.locate(words, "客场确认"), (140,79))
+        for i in range(4):
+            self.assertIsNone(mobile.locate(words[:i]+words[i+1:], "客场确认"))
+        for button in ("返回", "推进日程", "亲自指挥"):
+            self.assertIsNone(mobile.locate(words, button))
+        self.assertIsNone(mobile.locate(words+self.words("取消"), "客场确认"))
+        for extra in ("确认", "确认购 买"):
+            with self.assertRaises(SystemExit):
+                mobile.locate(words+self.words(extra), "客场确认")
+
+    def test_calendar_and_new_home_with_unchanged_counter(self):
+        calendar = self.words("星期一","星期二","客场比赛","推进日程")
+        self.assertEqual(mobile.league_page(calendar), "日历")
+        self.assertIsNone(mobile.locate(calendar, "客场确认"))
+        self.assertIsNotNone(mobile.locate(calendar, "推进日程"))
+        home = self.words("对阵","托管比赛●","亲自指挥","＜返回","推进日程","完成16/38场","750.0万")
+        self.assertEqual(mobile.league_info(home,(1280,800),38), ("主场选择",16,750))
+        self.assertIsNotNone(mobile.locate(home,"亲自指挥"))
+        for button in ("返回","推进日程","客场确认"):
+            self.assertIsNone(mobile.locate(home,button))
+
+    def test_reject_bad_counter_and_unstable_balance(self):
+        for value in ("16/3","16/31","39/38","16/380"):
+            self.assertIsNone(mobile.league_info(self.words("完成"+value),(1280,800),38)[1])
+        with patch("builtins.print") as output:
+            mobile.league_report(("联赛主页",16,1550), ("联赛主页",16,750),38)
+            self.assertEqual(output.call_args_list[0].args[-1],"待核")
+        with self.assertRaises(SystemExit):
+            mobile.league_report(("客场已推进",16,750), ("日历",16,750),38)

@@ -1,6 +1,7 @@
 """Read the foreground PlayCover match or send one checked pointer action."""
 import argparse
 import json
+import re
 import subprocess
 import tempfile
 import time
@@ -13,7 +14,7 @@ from runtime_paths import ROOT, SCRIPTS, exclusive, run_path
 
 GAME = SCRIPTS / "mobile/game"
 OCR = SCRIPTS / "coach_tools/ocr"
-BUTTONS = ("下一步", "教练入场", "前往比赛", "活动设置", "返回", "继续参赛", "亲自指挥", "推进日程", "教练模式")
+BUTTONS = ("下一步", "教练入场", "前往比赛", "活动设置", "返回", "继续参赛", "亲自指挥", "推进日程", "教练模式", "客场确认")
 BLOCKED = ("登录", "验证码", "用户协议", "支付", "购买", "放弃比赛", "消耗金币")
 
 
@@ -21,9 +22,67 @@ def label(text):
     return "".join(text.split()).strip("〈<＜＞>›〉")
 
 
+def league_page(words):
+    labels = {label(w["text"]) for w in words}
+    text = "".join(label(w["text"]) for w in words)
+    if any(key in text for key in BLOCKED):
+        return "待核"
+    if "等待主场队伍比赛" in text or "已为您推进" in text or labels & {"确认", "确定", "取消"}:
+        if ({"客场比赛", "确认"} <= labels and "等待主场队伍比赛" in text
+                and "已为您推进下一个日程" in text and not labels & {"亲自指挥", "确定", "取消"}):
+            return "客场已推进"
+        return "待核"
+    if "亲自指挥" in text or "托管比赛" in text:
+        return "主场选择" if {"亲自指挥", "对阵"} <= labels and "托管比赛" in text else "待核"
+    if {"市场", "球队阵容", "推进日程"} <= labels:
+        return "联赛主页"
+    if {"星期一", "星期二", "推进日程"} <= labels:
+        return "日历"
+    return "待核"
+
+
+def league_funds(words, size):
+    amounts = [label(w["text"]) for w in words if w["x"] < size[0]*.15 and w["y"] < size[1]*.12]
+    values = [int(t.split(".")[0].rstrip("万")) for t in amounts if re.fullmatch(r"\d+(?:\.0+)?万", t)]
+    return values[0] if len(values) == 1 else None
+
+
+def league_info(words, size, total):
+    counts = set()
+    for w in words:
+        if w["x"] < size[0]*.35 and w["y"] < size[1]*.22:
+            m = re.search(r"完成(\d+)/([0-9]+)(?![0-9])", label(w["text"]))
+            if m and int(m[2]) == total and int(m[1]) <= total:
+                counts.add(int(m[1]))
+    return league_page(words), next(iter(counts)) if len(counts) == 1 else None, league_funds(words, size)
+
+
+def league_report(first, second, total):
+    page, count, funds = second
+    if page != first[0] or page == "待核":
+        raise SystemExit("页面变化或无法核实，请重新读屏")
+    print(page, "官方完成数", f"{count}/{total}" if count is not None and count == first[1] else "待核",
+          "余额", f"{funds}万" if funds is not None and funds == first[2] else "待核")
+    print({"客场已推进": "按对手和日程记待结算，只点客场确认，不补赛、不加完成数",
+           "主场选择": "核对新对阵和历史申请后选亲自指挥，客场待结算可单列",
+           "联赛主页": "按授权核对市场、余额和库存，再推进日程",
+           "日历": "检查当前日程，日历上的客场字样不是新回执"}[page])
+
+
 def locate(words, name):
-    if any(key in w["text"] for key in BLOCKED for w in words):
+    if any(key in label(w["text"]) for key in BLOCKED for w in words):
         raise SystemExit("发现需人工确认的页面，停止")
+    if name == "客场确认":
+        if league_page(words) != "客场已推进":
+            return None
+        name = "确认"
+    elif name == "亲自指挥" and league_page(words) != "主场选择":
+        return None
+    elif name == "推进日程" and league_page(words) not in ("日历", "联赛主页"):
+        return None
+    elif name == "返回" and any(k in label(w["text"]) for w in words
+                              for k in ("亲自指挥", "托管比赛", "已为您推进", "等待主场队伍比赛")):
+        return None
     found = [w for w in words if label(w["text"]) == name]
     if len(found) > 1:
         raise SystemExit("同名按钮不唯一，请看图核对")
@@ -59,7 +118,13 @@ def point_click(game, size, point):
     if not (0 <= x < size[0] and 30 <= y < size[1]):
         raise SystemExit("点位超出画面或在标题栏，请重新读屏")
     scale = 1 if size == (1280, 800) else 2
-    subprocess.run([*game, str(x/scale), str(y/scale)], check=True)
+    try:
+        subprocess.run([*game, str(x/scale), str(y/scale)], check=True)
+    except subprocess.CalledProcessError as exc:
+        if exc.returncode == 5:
+            mode = "--full " if scale == 1 else ""
+            raise SystemExit(f"点位被挡，未点击。运行 python3 -B scripts/mobile.py {mode}uncover {x:g} {y:g} 后重新读屏") from None
+        raise
 
 
 def uncover(window, size, point):
@@ -126,6 +191,7 @@ def main():
     cmd.add_parser("close", help="结束本轮前台手游，再退出空闲 PlayCover")
     cmd.add_parser("close-host", help="只退出空闲 PlayCover")
     cmd.add_parser("read")
+    cmd.add_parser("league", help="只读两帧核对队套日程与余额").add_argument("--total", type=int, default=38)
     cmd.add_parser("uncover", help="移开遮挡原图点位的系统提示窗，不点击").add_argument("xy", type=float, nargs=2)
     cmd.add_parser("point", help="点当前读图原坐标，不用手动除二").add_argument("xy", type=float, nargs=2)
     cmd.add_parser("shot").add_argument("file", type=run_path)
@@ -175,6 +241,13 @@ def main():
                 subprocess.run([OCR, frame], check=True)
                 return
             words = json.loads(subprocess.check_output([OCR, frame, "--json"], timeout=8))
+            if args.action == "league":
+                current = league_info(words, size, args.total)
+                if previous is not None:
+                    return league_report(previous, current, args.total)
+                previous = current
+                time.sleep(.4)
+                continue
             point = locate(words, args.label)
             if args.action == "wait":
                 if point:

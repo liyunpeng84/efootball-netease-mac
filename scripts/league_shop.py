@@ -38,20 +38,24 @@ def page_point(words, team, size):
     labels = {mobile.label(w["text"]) for w in words}
     x, y = point[0]/size[0], point[1]/size[1]
     if team:
-        if "整体实力" in labels and not labels & {"推进日程", "前往比赛"} and x < .3 and y > .8:
+        if (labels & {"整体实力", "整体实カ"} and not labels & {"推进日程", "前往比赛"}
+                and x < .3 and y > .8):
             return point
-    elif {"市场", "推进日程", "阵容实力"} <= labels and .35 < x < .65 and .35 < y < .65:
+    elif (mobile.league_page(words) == "联赛主页" and "阵容实力" in labels
+          and .35 < x < .65 and .35 < y < .65):
         return point
     return None
 
 
-def refresh(read, click, size):
+def refresh(read, click, size, expected=None):
     # Require two stable observations for each step. Never repeat a sent click.
     for step in ("主页", "阵容", "返回主页"):
         previous = None
         for _ in range(10):
             words = read()
             point = page_point(words, step == "阵容", size)
+            if step == "返回主页" and expected is not None and mobile.league_funds(words, size) != expected:
+                point = None
             if point and previous and max(abs(a-b) for a,b in zip(point, previous)) <= 6:
                 if step == "返回主页":
                     return words
@@ -60,10 +64,12 @@ def refresh(read, click, size):
             previous = point
             time.sleep(.3)
         else:
+            if step == "返回主页" and expected is not None:
+                raise SystemExit(f"未核实返回主页及预期余额 {expected} 万，暂停采购并对账，不要重付")
             raise SystemExit(f"未核实{step}，暂停并重新读屏，不要重复购买")
 
 
-def refresh_game(full):
+def refresh_game(full, expected=None):
     game = [mobile.GAME, "--full"] if full else [mobile.GAME]
     size = (1280, 800) if full else (1478, 859)
 
@@ -81,13 +87,12 @@ def refresh_game(full):
 
     def click(point):
         check()
-        scale = 1 if full else 2
-        subprocess.run([*game, *(str(n/scale) for n in point)], check=True, timeout=5)
+        mobile.point_click(game, size, point)
 
     with exclusive(ROOT/"GAME_CONTROL.lock"), tempfile.TemporaryDirectory() as tmp:
         frame = Path(tmp)/"league.jpg"
         window = get()
-        words = refresh(read, click, size)
+        words = refresh(read, click, size, expected)
         check()
         print("已进出球队阵容。核对资金、实力和市场限购后再决定下一件。")
         print(" ".join(w["text"] for w in words if w["y"] < size[1]*.5))
@@ -100,10 +105,19 @@ def main():
     plan.add_argument("--remaining", nargs=3, required=True, help="前中后场升级各自的剩余/总数")
     for arg in ("cap", "funds", "upgrade-price", "boost-price"):
         plan.add_argument("--"+arg, type=int, required=True)
-    cmd.add_parser("refresh", help="已退回队套主页后运行").add_argument("--full", action="store_true")
+    update = cmd.add_parser("refresh", help="已退回队套主页后运行")
+    update.add_argument("--full", action="store_true")
+    update.add_argument("--payment", type=int, nargs=2, metavar=("BEFORE", "PRICE"),
+                        help="买前余额和本件实付（万），返回后核算两帧余额")
     args = parser.parse_args()
     if args.action == "refresh":
-        refresh_game(args.full)
+        expected = None
+        if args.payment:
+            before, price = args.payment
+            if not 0 < price <= before:
+                parser.error("实付金额须为正且不能超过买前余额")
+            expected = before - price
+        refresh_game(args.full, expected)
         return
     try:
         item = next_item(args.remaining, args.cap, args.funds, args.upgrade_price, args.boost_price)
