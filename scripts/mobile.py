@@ -17,7 +17,7 @@ BLOCKED = ("登录", "验证码", "用户协议", "支付", "购买", "放弃比
 
 
 def label(text):
-    return "".join(text.split()).strip("〈<＞>›〉")
+    return "".join(text.split()).strip("〈<＜＞>›〉")
 
 
 def locate(words, name):

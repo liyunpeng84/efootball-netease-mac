@@ -1,7 +1,7 @@
 import unittest
 from unittest.mock import Mock, patch
 
-from league_shop import next_item, refresh
+from league_shop import next_item, page_point, refresh
 
 
 def screen(*names, team=False):
@@ -14,6 +14,11 @@ TEAM = screen("整体实力", "〈返回", team=True)
 
 
 class LeagueShop(unittest.TestCase):
+    def test_full_screen_return(self):
+        words = [dict(text="整体实力", x=1120, y=156, w=98, h=28),
+                 dict(text="＜返回", x=46, y=700, w=98, h=38)]
+        self.assertEqual(page_point(words, True, (1280, 800)), (95, 719))
+
     def test_priority_and_season_limit(self):
         def plan(*counts, funds=1800):
             return next_item(counts, 4, funds, 100, 900)
