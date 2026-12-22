@@ -12,7 +12,7 @@ from runtime_paths import ROOT, SCRIPTS, exclusive, run_path
 
 GAME = SCRIPTS / "mobile/game"
 OCR = SCRIPTS / "coach_tools/ocr"
-BUTTONS = ("下一步", "教练入场", "前往比赛", "活动设置", "返回")
+BUTTONS = ("下一步", "教练入场", "前往比赛", "活动设置", "返回", "继续参赛", "亲自指挥", "推进日程", "教练模式")
 BLOCKED = ("登录", "验证码", "用户协议", "支付", "购买", "放弃比赛", "消耗金币")
 
 
@@ -52,6 +52,58 @@ def preview_image(image, size):
     return image.resize(size)
 
 
+def point_click(game, size, point):
+    """Accept OCR/image coordinates in either display mode."""
+    x, y = point
+    if not (0 <= x < size[0] and 30 <= y < size[1]):
+        raise SystemExit("点位超出画面或在标题栏，请重新读屏")
+    scale = 1 if size == (1280, 800) else 2
+    subprocess.run([*game, str(x/scale), str(y/scale)], check=True)
+
+
+def uncover(window, size, point):
+    """Only reposition a single UserNotificationCenter window covering this point."""
+    tools = SCRIPTS / "coach_tools"
+    def windows():
+        data = json.loads(subprocess.check_output([tools/"window_info"], timeout=5))
+        return [w for w in data["windows"] if w["onscreen"]]
+
+    rows = windows()
+    games = [w for w in rows if str(w["id"]) == window]
+    notices = [w for w in rows if w["owner"] == "UserNotificationCenter"]
+    if len(games) != 1 or len(notices) != 1:
+        raise SystemExit("未找到唯一游戏和系统提示窗，核对遮挡或切换显示模式")
+    bounds = games[0]["bounds"]
+    x, y = point
+    if not (0 <= x < size[0] and 30 <= y < size[1]):
+        raise SystemExit("请使用当前截图内坐标")
+    x = bounds["X"] + x*bounds["Width"]/size[0]
+    y = bounds["Y"] + y*bounds["Height"]/size[1]
+
+    def covers(w):
+        b = w["bounds"]
+        return b["X"] <= x < b["X"]+b["Width"] and b["Y"] <= y < b["Y"]+b["Height"]
+
+    notice = notices[0]
+    if not covers(notice):
+        raise SystemExit("提示窗未覆盖该点，未移动")
+    pid = str(notice["pid"])
+    info = subprocess.check_output([tools/"mactl", "axwin", pid], text=True, timeout=5)
+    if (not info or not info.splitlines()[0].endswith("pid="+pid)
+            or sum(line.strip().startswith("[") for line in info.splitlines()) != 1):
+        raise SystemExit("无法核实提示窗，未移动")
+    width = int(notice["bounds"]["Width"])
+    right = min(1280, int(bounds["X"]+bounds["Width"])) - width
+    dest = 0 if x >= width else right
+    if dest < 0 or dest <= x < dest+width:
+        raise SystemExit("没有合适的移动位置，请换显示模式")
+    subprocess.run([tools/"mactl", "axmove", pid, str(dest), "30", "0"], check=True, timeout=5)
+    time.sleep(.3)
+    if any(w["pid"] == notice["pid"] and covers(w) for w in windows()):
+        raise SystemExit("提示窗仍遮挡，请换显示模式")
+    print("已移开提示窗。重新读屏后再点，未操作游戏。")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--full", action="store_true", help="使用 1280×800 全屏原图坐标")
@@ -59,6 +111,8 @@ def main():
     cmd.add_parser("close", help="结束本轮前台手游，再退出空闲 PlayCover")
     cmd.add_parser("close-host", help="只退出空闲 PlayCover")
     cmd.add_parser("read")
+    cmd.add_parser("uncover", help="移开遮挡原图点位的系统提示窗，不点击").add_argument("xy", type=float, nargs=2)
+    cmd.add_parser("point", help="点当前读图原坐标，不用手动除二").add_argument("xy", type=float, nargs=2)
     cmd.add_parser("shot").add_argument("file", type=run_path)
     cmd.add_parser("tap").add_argument("label", choices=BUTTONS)
     wait = cmd.add_parser("wait", help="等指定文字出现，不点击")
@@ -78,6 +132,9 @@ def main():
             return subprocess.check_output([*game, "get"], text=True, timeout=5).strip()
 
         window = get()
+        if args.action == "uncover":
+            uncover(window, size, args.xy)
+            return
         frame = Path(tmp) / "screen.jpg"
         deadline = time.monotonic() + getattr(args, "seconds", 0)
         previous = None
@@ -91,6 +148,9 @@ def main():
             if args.action == "shot":
                 with args.file.open("xb") as out:
                     preview.save(out, format="JPEG", quality=91)
+                return
+            if args.action == "point":
+                point_click(game, size, args.xy)
                 return
             if args.action in ("click", "drag"):
                 subprocess.run([*game, *map(str, args.xy)], check=True)
@@ -115,11 +175,7 @@ def main():
             else:
                 if any(abs(a-b) > 6 for a,b in zip(previous, point)) or get() != window:
                     raise SystemExit("目标或窗口变化，不点击")
-                x, y = point
-                if y < 30:
-                    raise SystemExit("拒绝点击标题栏")
-                scale = 1 if args.full else 2
-                subprocess.run([*game, str(x/scale), str(y/scale)], check=True)
+                point_click(game, size, point)
                 return
 
 
