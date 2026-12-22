@@ -8,6 +8,7 @@ from pathlib import Path
 
 from PIL import Image
 
+from coach_tools.session import screen_point_owner
 from runtime_paths import ROOT, SCRIPTS, exclusive, run_path
 
 GAME = SCRIPTS / "mobile/game"
@@ -70,9 +71,8 @@ def uncover(window, size, point):
 
     rows = windows()
     games = [w for w in rows if str(w["id"]) == window]
-    notices = [w for w in rows if w["owner"] == "UserNotificationCenter"]
-    if len(games) != 1 or len(notices) != 1:
-        raise SystemExit("未找到唯一游戏和系统提示窗，核对遮挡或切换显示模式")
+    if len(games) != 1:
+        raise SystemExit("未找到唯一游戏窗口，请重新读屏")
     bounds = games[0]["bounds"]
     x, y = point
     if not (0 <= x < size[0] and 30 <= y < size[1]):
@@ -84,6 +84,21 @@ def uncover(window, size, point):
         b = w["bounds"]
         return b["X"] <= x < b["X"]+b["Width"] and b["Y"] <= y < b["Y"]+b["Height"]
 
+    owner = screen_point_owner(x, y)
+    if owner == games[0]["pid"]:
+        print("点位已归手游，重新读屏后再点")
+        return
+    blockers = [w for w in rows if w["pid"] == owner]
+    if any(w["owner"] in ("通知中心", "Notification Center", "NotificationCenter") for w in blockers):
+        for _ in range(10):
+            time.sleep(.6)
+            if screen_point_owner(x, y) == games[0]["pid"]:
+                print("通知已消失，重新读屏后再点")
+                return
+        raise SystemExit("系统通知层仍遮挡，切换普通窗口并移动游戏窗口后再核对，勿移动通知层")
+    notices = [w for w in blockers if w["owner"] == "UserNotificationCenter"]
+    if len(notices) != 1:
+        raise SystemExit("无法核实遮挡，请检查桌面边界或切换显示模式")
     notice = notices[0]
     if not covers(notice):
         raise SystemExit("提示窗未覆盖该点，未移动")
@@ -99,7 +114,7 @@ def uncover(window, size, point):
         raise SystemExit("没有合适的移动位置，请换显示模式")
     subprocess.run([tools/"mactl", "axmove", pid, str(dest), "30", "0"], check=True, timeout=5)
     time.sleep(.3)
-    if any(w["pid"] == notice["pid"] and covers(w) for w in windows()):
+    if screen_point_owner(x, y) != games[0]["pid"]:
         raise SystemExit("提示窗仍遮挡，请换显示模式")
     print("已移开提示窗。重新读屏后再点，未操作游戏。")
 

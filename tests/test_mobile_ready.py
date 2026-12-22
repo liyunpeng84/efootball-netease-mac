@@ -57,15 +57,30 @@ class MobileReady(unittest.TestCase):
     @patch("mobile.time.sleep")
     @patch("mobile.subprocess.run")
     @patch("mobile.subprocess.check_output")
-    def test_move_only_single_covering_notice(self, read, run, sleep):
+    @patch("mobile.screen_point_owner", side_effect=[22,20,22])
+    def test_move_only_single_covering_notice(self, owner, read, run, sleep):
         def data(x):
             return json.dumps({"windows":[
                 dict(id=1, pid=20, owner="game", onscreen=True, bounds=dict(X=0,Y=0,Width=1280,Height=800)),
                 dict(id=2, pid=22, owner="UserNotificationCenter", onscreen=True,
                      bounds=dict(X=x,Y=30,Width=410,Height=450))]})
-        read.side_effect = [data(460), "App: notice pid=22\n  [0] title=", data(0), data(0)]
+        read.side_effect = [data(460), "App: notice pid=22\n  [0] title=", data(0)]
         mobile.uncover("1", (1280,800), (640,150))
         with self.assertRaisesRegex(SystemExit, "未覆盖"):
             mobile.uncover("1", (1280,800), (640,150))
         self.assertEqual(run.call_count,1)
         self.assertEqual(run.call_args.args[0][1:], ["axmove","22","0","30","0"])
+
+    @patch("mobile.time.sleep")
+    @patch("mobile.subprocess.run")
+    @patch("mobile.subprocess.check_output")
+    @patch("mobile.screen_point_owner")
+    def test_notification_layer_waits_without_moving(self, owner, read, run, sleep):
+        read.return_value = json.dumps({"windows":[
+            dict(id=1,pid=20,onscreen=True,bounds=dict(X=0,Y=0,Width=1280,Height=800)),
+            dict(id=2,pid=22,owner="通知中心",onscreen=True)]})
+        owner.side_effect = [22,22,20] + [22]*11
+        mobile.uncover("1", (1280,800), (1220,84))
+        with self.assertRaisesRegex(SystemExit,"通知层仍遮挡"):
+            mobile.uncover("1", (1280,800), (1220,84))
+        run.assert_not_called()
