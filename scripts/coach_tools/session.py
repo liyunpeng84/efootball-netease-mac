@@ -7,7 +7,7 @@ import sys
 import time
 from pathlib import Path
 
-from PIL import Image
+from PIL import Image, ImageChops, ImageStat
 
 
 HERE = Path(__file__).resolve().parent
@@ -51,7 +51,7 @@ def screen_point_owner(x, y):
             ax.CFRelease(system)
 
 
-def target_point(window, point, frame_size):
+def screen_point(window, point, frame_size):
     x, y = point
     width, height = frame_size
     if not (0 <= x < width and 0 <= y < height):
@@ -59,6 +59,11 @@ def target_point(window, point, frame_size):
     bounds = window["bounds"]
     screen_x = bounds["X"] + bounds["Width"] * x / width
     screen_y = bounds["Y"] + bounds["Height"] * y / height
+    return screen_x, screen_y
+
+
+def target_point(window, point, frame_size):
+    screen_x, screen_y = screen_point(window, point, frame_size)
     if screen_point_owner(screen_x, screen_y) != window["pid"]:
         raise RuntimeError("目标位置被遮挡或无法核实点击对象")
     return screen_x, screen_y
@@ -143,6 +148,56 @@ def capture_preview(window, png, jpeg):
         return preview.size
 
 
+def move_game(window, x):
+    b = window["bounds"]
+    script = f"""tell application "System Events" to tell first application process whose unix id is {window['pid']}
+        if position of window 1 is not {{{b['X']}, {b['Y']}}} then error "window moved"
+        if size of window 1 is not {{{b['Width']}, {b['Height']}}} then error "window resized"
+        set position of window 1 to {{{x}, {b['Y']}}}
+    end tell"""
+    subprocess.run(["osascript", "-e", script], check=True, timeout=2)
+    time.sleep(0.18)
+
+
+def require_window(expected):
+    info = read_info()
+    if not same_foreground(info, game_window(info), expected):
+        raise RuntimeError("游戏前台或位置已变化，停止操作")
+
+
+def menu_click(info, window, point, size):
+    """Only shift the menu for a verified notification over the upper right."""
+    x, y = screen_point(window, point, size)
+    owner = screen_point_owner(x, y)
+    if owner == window["pid"]:
+        return click_at(window, point, size)
+    b = window["bounds"]
+    if not (owner and b["Width"] == 1280 and b["Height"] == 748
+            and 0 <= b["X"] <= 80 and point[0] >= 900 and 35 <= point[1] <= 200
+            and any(w["pid"] == owner and w["owner"] in ("通知中心", "Notification Center", "NotificationCenter")
+                    for w in info["windows"])):
+        raise RuntimeError("菜单被遮挡，未点击，请核对窗口和通知")
+    moved = dict(window, bounds=dict(b, X=-350))
+    require_window(window)
+    move_game(window, -350)
+    try:
+        require_window(moved)
+        after = HERE / "moved.jpg"
+        capture_preview(moved, HERE / "moved.png", after)
+        cx, cy = map(round, point)
+        box = (cx-32, cy-13, cx+32, cy+13)
+        with Image.open(HERE / "game.jpg") as before, Image.open(after) as current:
+            diff = ImageChops.difference(before.crop(box), current.crop(box))
+            if before.size != current.size or max(ImageStat.Stat(diff).mean) > 5:
+                raise RuntimeError("移动后按钮已变化，未点击")
+        require_window(moved)
+        click_at(moved, point, size)
+    finally:
+        require_window(moved)
+        move_game(moved, b["X"])
+        require_window(window)
+
+
 def main():
     target, command, *args = sys.argv[1:]
     if target != "game":
@@ -164,6 +219,8 @@ def main():
         if command == "coach-pause":
             press_coach_pause()
             return
+        if command == "direct" and (HERE / "avoid-notification.enabled").is_file():
+            return menu_click(info, window, tuple(map(float, args)), prior["preview"])
         action = click_at if command == "direct" else scroll_down_at
         action(window, tuple(map(float, args)), prior["preview"])
     else:

@@ -106,7 +106,13 @@ def batch_confirmation(screen):
     return None
 
 
+def check_stop(log):
+    if (log.directory / "STOP_TAPS").exists():
+        raise RuntimeError("已停止巅峰推进，请核对当前组及官方名额")
+
+
 def begin_batch(game, log):
+    check_stop(log)
     screen, _ = navigate(game, log, batch_menu, {"batch-selector"}, 55)
     for _ in range(3):
         remaining = selector_quota(screen)
@@ -133,6 +139,7 @@ def begin_batch(game, log):
     confirm = batch_confirmation(screen)
     if not confirm:
         raise RuntimeError("找不到连续比赛弹窗的下一步")
+    check_stop(log)
     event = log.event("intent", "start-batch", game.image, point=confirm, matches=target)
     pending = {"number": len(log.data["batches"])+1, "matches": target, "before": int(remaining),
                "request": event["image"], "tap_sessions": 0, "started_at": event["time"]}
@@ -168,12 +175,14 @@ def hud_teams(screen):
 
 def play_batch(game, log):
     stop_file = log.directory / "STOP_TAPS"
+    check_stop(log)
     active = log.data["pending"]
     if active.get("instruction_match") and not active.get("next_kickoff"):
         current = log.directory / f"peak-batch-{active['number']:02d}" / f"match-{active['instruction_match']:02d}"
         resume_open_menu(game, current, stop_file)
 
     def between_matches(screen):
+        check_stop(log)
         page = batch_play(screen)
         pending = log.data["pending"]
         boundary = {"confirm-stadium", "confirm-kits", "confirm-lineup", "full-time", "penalties-result", "player-rating"}

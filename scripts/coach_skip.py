@@ -115,6 +115,8 @@ class GameWindow:
         self.window_info = scratch / "window_info"
         self.image = scratch / "game.jpg"
         self.metadata = scratch / "game.json"
+        if (ROOT / "avoid-notification.enabled").is_file():
+            (scratch / "avoid-notification.enabled").touch()
         self.pinned = None
         self.scanner = scanner
         for name in SESSION_HELPERS:
@@ -161,7 +163,11 @@ class GameWindow:
         if point is None:
             run(TOOLS / "mactl", "key", str(key))
         else:
-            run(*self.session, "direct", *(str(v) for v in point))
+            try:
+                run(*self.session, "direct", *(str(v) for v in point))
+            except subprocess.CalledProcessError as exc:
+                reason = (exc.stderr or "").strip().splitlines()
+                raise RuntimeError(f"菜单点击中断 {point}，先读屏核对。{reason[-1] if reason else exc}") from exc
 
     def scroll_down(self, point):
         run(*self.session, "scroll-down", *(str(v) for v in point))

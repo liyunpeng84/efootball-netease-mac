@@ -1,6 +1,8 @@
 import AppKit
 import CoreGraphics
-let args = CommandLine.arguments
+var args = CommandLine.arguments
+let full = args.dropFirst().first == "--full"
+if full { args.remove(at: 1) }
 let containers = NSHomeDirectory() + "/Library/Containers/io.playcover.PlayCover/Applications/"
 
 func quitAndWait(_ app: NSRunningApplication) {
@@ -45,15 +47,18 @@ let raw = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as?
 if args.count==1 {print("screen",CGPreflightScreenCaptureAccess(),"ax",AXIsProcessTrusted(),raw.count,app.isActive)}
 
 for win in raw {
- guard win["kCGWindowOwnerPID"] as? Int==Int(pid),let id=win["kCGWindowNumber"] as? Int,let b=win["kCGWindowBounds"] as? [String:Double],let w=b["Width"],let h=b["Height"],w>600 else {continue}
+ guard win["kCGWindowOwnerPID"] as? Int==Int(pid),let id=win["kCGWindowNumber"] as? Int,let b=win["kCGWindowBounds"] as? [String:Double],let w=b["Width"],let h=b["Height"],w>600,h>400 else {continue}
  if args.count==1 {print(id,b);continue}
- guard app.isActive, abs(w/h-1.72)<0.04 else {exit(3)}
+ let valid = full ? (w == 1280 && h == 800 && b["X"] == 0 && b["Y"] == 0) : abs(w/h-1.72)<0.04
+ guard app.isActive, valid else {exit(3)}
+ let width = full ? 1280.0 : 739.0
+ let height = full ? 800.0 : 429.5
  if args[1]=="get" { print(id);exit(0) }
  guard (args.count==3 || args.count==5), AXIsProcessTrusted() else {exit(3)}
  for i in 1..<args.count {
-   guard let value = Double(args[i]), value >= 0, value < (i % 2 == 1 ? 739 : 429.5) else { exit(3) }
+   guard let value = Double(args[i]), value >= 0, value < (i % 2 == 1 ? width : height) else { exit(3) }
  }
- let p=CGPoint(x:b["X"]!+Double(args[1])!*w/739,y:b["Y"]!+Double(args[2])!*h/429.5)
+ let p=CGPoint(x:b["X"]!+Double(args[1])!*w/width,y:b["Y"]!+Double(args[2])!*h/height)
  let el=AXUIElementCreateSystemWide()
  var target:AXUIElement?
  guard AXUIElementCopyElementAtPosition(el,Float(p.x),Float(p.y),&target) == .success,let elem=target else {exit(4)}
@@ -61,7 +66,10 @@ for win in raw {
  AXUIElementGetPid(elem,&pp)
  guard pp==pid else {print("other", NSRunningApplication(processIdentifier:pp)?.localizedName ?? "unknown");exit(5)}
  if args.count==5 {
-   let q=CGPoint(x:b["X"]!+Double(args[3])!*w/739,y:b["Y"]!+Double(args[4])!*h/429.5)
+   let q=CGPoint(x:b["X"]!+Double(args[3])!*w/width,y:b["Y"]!+Double(args[4])!*h/height)
+   var end: AXUIElement?
+   guard AXUIElementCopyElementAtPosition(el,Float(q.x),Float(q.y),&end) == .success,
+         let last=end, AXUIElementGetPid(last,&pp) == .success, pp==pid else {exit(5)}
    func emit(_ type:CGEventType,_ point:CGPoint,_ us:useconds_t){
     CGEvent(mouseEventSource:nil,mouseType:type,mouseCursorPosition:point,mouseButton:.left)?.post(tap:.cghidEventTap)
     usleep(us)

@@ -77,7 +77,9 @@ class PeakTests(unittest.TestCase):
         self.assertIsNone(peak.batch_confirmation(screen))
         screen.image.paste((0, 174, 219), (405, 354, 512, 387))
         self.assertEqual(peak.batch_confirmation(screen), (567, 370))
-        game, log = Mock(), Mock(data={"before": {"remaining": 15}, "batches": []})
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        game, log = Mock(), Mock(directory=Path(tmp.name), data={"before": {"remaining": 15}, "batches": []})
         with patch.object(peak, "navigate", return_value=(screen, None)), self.assertRaisesRegex(RuntimeError, "先对账"):
             peak.begin_batch(game, log)
         game.action.assert_not_called()

@@ -42,3 +42,9 @@ python3 -B scripts/run_matches.py tour --matches 2 --run-dir .local/runs/原轮�
 ```
 
 只排查旧图时用 `python3 -B scripts/coach_skip.py --image 图片路径`。排查启动看 `.local/launch_runs/`，赛中看轮次的 `individual-instructions/` 和 `coach-advance-*/taps.jsonl`。未知页面或目标窗口变化时先核对现场。
+
+## 遮挡与跨场停止
+
+遇到通知遮挡，先检查前台归属。使用 1280 × 748 游戏窗口时，可选创建空文件 `.local/avoid-notification.enabled`。只在系统通知中心挡住菜单右上角时，脚本尝试暂时左移游戏窗口，复核窗口、按钮图像和点击归属，点一次后恢复原位。它需要系统事件自动化权限。其他应用遮挡或目标变化时停止，先核对现场，避免重复点击。删除该文件可停用。
+
+巅峰连续比赛中要停止推进，在当前巅峰轮次根目录创建 `STOP_TAPS`。控制器在组申请和场间菜单也检查它。确认进程与锁释放，查看官方结算和是否已自动进入下一场。停止点击不能取消游戏已接受的组申请，不能据此推断已结算或可切换账号。
