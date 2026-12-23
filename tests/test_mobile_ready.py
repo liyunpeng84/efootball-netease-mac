@@ -2,6 +2,7 @@ import json
 import unittest
 from unittest.mock import Mock, patch
 
+from PIL import Image
 import mobile
 import mobile_ready as ready
 
@@ -84,3 +85,49 @@ class MobileReady(unittest.TestCase):
         with self.assertRaisesRegex(SystemExit,"通知层仍遮挡"):
             mobile.uncover("1", (1280,800), (1220,84))
         run.assert_not_called()
+
+
+class ThreeGoalSkip(unittest.TestCase):
+    def image(self, size=(1280, 800), bar=True):
+        from PIL import ImageDraw
+        im = Image.new("RGB", size, "green")
+        draw = ImageDraw.Draw(im)
+        x, y = (76, 174) if size == (1280, 800) else (88, 183)
+        draw.polygon([(x-12,y-12),(x+3,y),(x-12,y+12)], fill="blue")
+        if bar:
+            draw.rectangle((x+7,y-12,x+10,y+12), fill="blue")
+        return im
+
+    def hud(self, left, right, clock="31:01", size=(1280,800)):
+        return [dict(text=text, x=int(x*size[0])-10, y=81, w=20, h=22)
+                for x,text in ((.06,"AAA"),(.106,str(left)),(.137,str(right)),(.18,"BBB"),(.25,clock))]
+
+    def test_threshold_is_goals_not_margin(self):
+        for size in ((1280,800),(1478,859)):
+            image = self.image(size)
+            for left, right, side, allowed in [(3,2,"left",True),(0,3,"right",True),
+                                               (3,0,"right",False),(2,0,"left",False),
+                                               (3,3,"left",True),(6,0,"left",True)]:
+                hud = self.hud(left,right,size=size)
+                self.assertEqual(bool(ready.skip_candidate(image,hud,side)), allowed)
+
+    def test_no_fake_icon_replay_or_ambiguous_score(self):
+        hud = self.hud(3,0)
+        self.assertIsNone(ready.skip_candidate(self.image(bar=False),hud,"left"))
+        for data in (hud+words("比赛回放"),hud+words("确认跳过"),hud+[hud[1]],hud[:-1],self.hud("?",0)):
+            self.assertIsNone(ready.skip_candidate(self.image(),data,"left"))
+
+    def test_keep_playing_without_button_and_only_click_once(self):
+        blank = Image.new("RGB",(1280,800),"green")
+        image = self.image()
+        for images, frames, count in [
+            ([blank,blank],[self.hud(3,0),words("全场")],0),
+            ([image,blank,image,image],[self.hud(3,0)]*3+[self.hud(3,0,"31:06")],1),
+            ([image,image,image],[self.hud(2,0),self.hud(3,0),words("中场")],0),
+        ]:
+            with patch.object(Image.Image,"save"), patch.object(mobile,"capture",side_effect=images), patch.object(ready.time,"sleep"), \
+                    patch.object(ready,"active_window",return_value=((1280,800),"1")), \
+                    patch.object(ready.subprocess,"check_output",side_effect=map(json.dumps,frames)), \
+                    patch.object(mobile,"point_click") as click:
+                ready.watch(frame=Mock(),start=False,side="left")
+                self.assertEqual(click.call_count,count)

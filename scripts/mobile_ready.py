@@ -1,4 +1,4 @@
-"""PlayCover 启动恢复与开球核验。先按手册检查占用。"""
+"""PlayCover 启动恢复、开球核验与三球跳过。先按手册检查占用。"""
 import argparse
 import json
 import re
@@ -45,6 +45,44 @@ def scoreboard(words, size):
         return tuple(teams), 60*int(minutes)+int(seconds)
 
 
+def skip_icon(image):
+    """Blue triangle and separate vertical bar under the scoreboard."""
+    center = {(1280, 800): (76, 174), (1478, 859): (88, 183)}.get(image.size)
+    if center is None:
+        return None
+    x, y = center
+
+    def blue(dx, dy):
+        r, g, b = image.getpixel((x+dx, y+dy))[:3]
+        return b > 145 and b > r+85 and b > g+45
+
+    if (all(blue(dx, dy) for dx, dy in ((-10,-5), (-10,5), (-4,0), (0,0),
+                                        (8,-7), (8,0), (8,7)))
+            and not any(blue(dx, dy) for dx, dy in ((5,0), (0,-9), (0,9), (14,0)))):
+        return center
+
+
+def skip_candidate(image, words, side):
+    point = skip_icon(image)
+    board = scoreboard(words, image.size)
+    if not point or not board or side not in ("left", "right"):
+        return None
+    labels = {mobile.label(w["text"]) for w in words}
+    if any(k in t for t in labels for k in (*mobile.BLOCKED, "回放", "中场休息", "全场", "确认", "下一步")):
+        return None
+    width, height = image.size
+    scores = []
+    for column in (.106, .137):
+        digits = [mobile.label(w["text"]) for w in words
+                  if abs((w["x"]+w["w"]/2)/width-column) < .014
+                  and .09 < (w["y"]+w["h"]/2)/height < .14]
+        if len(digits) != 1 or not re.fullmatch(r"[0-9]{1,2}", digits[0]):
+            return None
+        scores.append(int(digits[0]))
+    if scores[0 if side == "left" else 1] >= 3:
+        return board[0], tuple(scores), point
+
+
 def active_window():
     for size, game in SIZES.items():
         result = subprocess.run([*game, "get"], capture_output=True, text=True, timeout=5)
@@ -56,7 +94,7 @@ def launch():
     subprocess.run(["open", str(APP)], check=True, timeout=8)
 
 
-def watch(frame, start, update=False, seconds=90):
+def watch(frame, start, update=False, seconds=90, side=None):
     if start:
         launch()
     deadline = time.monotonic()+seconds
@@ -64,9 +102,12 @@ def watch(frame, start, update=False, seconds=90):
     previous = None
     last = "未找到活动窗口"
     refocused = False
+    match = None
     while time.monotonic() < deadline:
         window = active_window()
         if not window:
+            if side:
+                raise SystemExit("手游失焦，暂停跳过检查，核对原比赛")
             previous = None
             if start and not refocused:
                 time.sleep(2)
@@ -77,14 +118,32 @@ def watch(frame, start, update=False, seconds=90):
             continue
         size, wid = window
         game = SIZES[size]
-        mobile.capture(wid, frame, size).save(frame, quality=94)
+        image = mobile.capture(wid, frame, size)
+        image.save(frame, quality=94)
         words = json.loads(subprocess.check_output([mobile.OCR, frame, "--json"], timeout=8))
         if active_window() != window:
             previous = None
             continue
         last = stage(words)
         board = scoreboard(words, size)
-        if not start:
+        if side:
+            if board:
+                if match and match != (window, board[0]):
+                    raise SystemExit("对阵或窗口已变化，重新核对我方所在侧")
+                match = window, board[0]
+            if any(mobile.label(w["text"]) in ("中场", "中场休息", "全场", "下一步", "前往比赛", "确认跳过")
+                   for w in words):
+                print("已到间歇、确认或结算页面，核对后再继续")
+                return
+            candidate = skip_candidate(image, words, side)
+            if candidate and previous == (window, candidate):
+                if active_window() != window:
+                    raise SystemExit("窗口变化，未点击")
+                mobile.point_click(game, size, candidate[2])
+                print(*candidate[:2], "已点一次官方跳过，请核实倒计时、确认页或全场结果")
+                return
+            previous = (window, candidate) if candidate else None
+        elif not start:
             if board and previous and previous[:2] == (window, board[0]):
                 before, now = previous[2], board[1]
                 if 0 < now-before <= 90:
@@ -128,11 +187,15 @@ def watch(frame, start, update=False, seconds=90):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=("start", "kickoff"))
+    parser.add_argument("action", choices=("start", "kickoff", "skip"))
     parser.add_argument("--update", action="store_true", help="允许确认游戏内资源更新及其重启")
+    parser.add_argument("--side", choices=("left", "right"), help="当前计分牌上我方所在侧")
     args = parser.parse_args()
+    if (args.action == "skip") != bool(args.side):
+        parser.error("仅 skip 必须指定 --side left 或 right")
     with exclusive(ROOT/"GAME_CONTROL.lock"), tempfile.TemporaryDirectory() as tmp:
-        watch(Path(tmp)/"frame.jpg", args.action == "start", args.update)
+        watch(Path(tmp)/"frame.jpg", args.action == "start", args.update,
+              seconds=600 if args.side else 90, side=args.side)
 
 
 if __name__ == "__main__":
