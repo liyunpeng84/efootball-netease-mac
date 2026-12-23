@@ -92,24 +92,33 @@ def locate(words, name):
 
 
 def capture(window, frame, size):
-    subprocess.run(["/usr/sbin/screencapture", "-x", "-o", "-l", window, "-t", "jpg", frame],
+    fmt = "png" if size == (1280, 800) else "jpg"
+    subprocess.run(["/usr/sbin/screencapture", "-x", "-o", "-l", window, "-t", fmt, frame],
                    check=True, timeout=7)
     with Image.open(frame) as image:
         return preview_image(image, size)
 
 
 def preview_image(image, size):
-    # Some full-screen window captures include a 68-point strip above the display.
+    # Window captures can include an invisible title bar. Verify the alpha boundary.
+    if size == (1280, 800) and image.size in ((1280, 844), (2560, 1688)):
+        top = 44 * (image.width // 1280)
+        box = (0, top, image.width, image.height)
+        if image.mode != "RGBA" or image.getchannel("A").getbbox() != box:
+            raise SystemExit("无法核实全屏透明栏偏移，不点击")
+        image = image.crop(box)
+
     if size == (1280, 800) and image.size in ((1280, 868), (2560, 1736)):
         scale = image.width // 1280
         for x in (320, 640, 960):
-            if (min(image.getpixel((x*scale, 66*scale))[:3]) < 230 or
+            header = image.getpixel((x*scale, 66*scale))
+            if ((min(header[:3]) < 230 and header[3:] != (0,)) or
                     max(image.getpixel((x*scale, 70*scale))[:3]) > 25):
                 raise SystemExit("无法核实全屏顶部偏移，不点击")
         image = image.crop((0, 68*scale, image.width, image.height))
     if image.size not in (size, (size[0]*2, size[1]*2)):
         raise SystemExit(f"窗口尺寸 {image.size} 不符，请检查是否需要 --full")
-    return image.resize(size)
+    return image.convert("RGB").resize(size)
 
 
 def point_click(game, size, point):

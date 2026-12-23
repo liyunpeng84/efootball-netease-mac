@@ -84,6 +84,21 @@ class MobileWindow(unittest.TestCase):
             sleep.assert_not_called()
             run.assert_not_called()
 
+    def test_transparent_titlebar_needs_exact_offset(self):
+        for scale in (1, 2):
+            frame = Image.new("RGBA", (1280*scale, 844*scale), "black")
+            for height in (0, 43, 45, 44):
+                frame.paste("black", (0, 0, frame.width, frame.height))
+                if height:
+                    frame.paste((0,0,0,0), (0, 0, frame.width, height*scale))
+                if height != 44:
+                    with self.assertRaisesRegex(SystemExit, "偏移"):
+                        mobile.preview_image(frame, (1280,800))
+                else:
+                    frame.paste("red", (1040*scale, 740*scale, 1160*scale, 790*scale))
+                    image = mobile.preview_image(frame, (1280,800))
+                    self.assertEqual(image.getpixel((1100,720)), (255,0,0))
+
     def test_fullscreen_header_requires_a_verified_boundary(self):
         for scale in (1,2):
             frame = Image.new("RGB",(1280*scale,868*scale))
