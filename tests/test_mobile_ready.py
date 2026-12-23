@@ -102,6 +102,13 @@ class ThreeGoalSkip(unittest.TestCase):
         return [dict(text=text, x=int(x*size[0])-10, y=81, w=20, h=22)
                 for x,text in ((.06,"AAA"),(.106,str(left)),(.137,str(right)),(.18,"BBB"),(.25,clock))]
 
+    def test_compact_window_skip_icon(self):
+        size = (1478,859)
+        compact = Image.new("RGB", (1222,715))
+        compact.paste(self.image(size).crop((0,28,1478,859)).resize((1222,687)), (0,28))
+        preview = mobile.preview_image(compact, size)
+        self.assertIsNotNone(ready.skip_candidate(preview, self.hud(3,1,size=size), "left"))
+
     def test_threshold_is_goals_not_margin(self):
         for size in ((1280,800),(1478,859)):
             image = self.image(size)

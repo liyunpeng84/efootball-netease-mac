@@ -8,7 +8,7 @@
 
 1. 还没打开、刚重启或窗口失焦，运行 `python3 -B scripts/mobile_ready.py start`。它会打开或置前已装的国服手游，识别普通窗口或全屏。只有版本号时继续等，最多约 90 秒。两帧确认玩家 ID、版本号和健康游戏忠告后，点一次中央标题。已在游戏内时直接核对当前页面。
 2. 提示下载时先核对内容和大小。获准更新游戏资源后运行 `python3 -B scripts/mobile_ready.py start --update`，只确认已识别的资源更新与重启提示。若仍在下载，等进度变化，不重复确认。重启后重新核对窗口。其他弹窗逐个读清，关闭普通推荐，不点推广或绑定。
-3. 用 `scripts/mobile/game` 查前台和尺寸。普通窗口运行 `python3 -B scripts/mobile.py read`，全屏运行 `python3 -B scripts/mobile.py --full read`。超时先查窗口、遮挡和最新画面，别把加载页当登录失败。需要留图时在本轮目录用 `shot` 保存新文件。
+3. 用 `scripts/mobile/game` 查前台和尺寸。普通窗口运行 `python3 -B scripts/mobile.py read`。1222 × 715 和 1478 × 859 普通窗口均按 1478 × 859 输出，直接用读图坐标执行 `point`，不必放大窗口或切全屏。全屏运行 `python3 -B scripts/mobile.py --full read`。超时先查窗口、遮挡和最新画面，别把加载页当登录失败。需要留图时在本轮目录用 `shot` 保存新文件。
 4. OCR 每行是左上角 x、y、宽、高和文字。优先用 `tap` 核对唯一按钮。图标用 `point X Y`，传当前读图的中心坐标，工具自动换算。旧 `click` 和 `drag` 在 1478 × 859 窗口仍需除二，1280 × 800 全屏直接用原坐标。切换模式后重新读屏，绝不沿用旧点位。
 
 ### 点击被挡或越界

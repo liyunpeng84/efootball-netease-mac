@@ -116,8 +116,12 @@ def preview_image(image, size):
                     max(image.getpixel((x*scale, 70*scale))[:3]) > 25):
                 raise SystemExit("无法核实全屏顶部偏移，不点击")
         image = image.crop((0, 68*scale, image.width, image.height))
-    if image.size not in (size, (size[0]*2, size[1]*2)):
-        raise SystemExit(f"窗口尺寸 {image.size} 不符，请检查是否需要 --full")
+    # game.swift maps the normalized preview back to the actual window bounds.
+    allowed = {size, (size[0]*2, size[1]*2)}
+    if size == (1478, 859):
+        allowed.update({(1222, 715), (2444, 1430)})
+    if image.size not in allowed:
+        raise SystemExit(f"窗口尺寸 {image.size} 不符，请核对窗口尺寸与读图模式")
     return image.convert("RGB").resize(size)
 
 

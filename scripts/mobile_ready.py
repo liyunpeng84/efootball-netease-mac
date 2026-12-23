@@ -50,16 +50,18 @@ def skip_icon(image):
     center = {(1280, 800): (76, 174), (1478, 859): (88, 183)}.get(image.size)
     if center is None:
         return None
-    x, y = center
+    x, top = center
 
     def blue(dx, dy):
         r, g, b = image.getpixel((x+dx, y+dy))[:3]
         return b > 145 and b > r+85 and b > g+45
 
-    if (all(blue(dx, dy) for dx, dy in ((-10,-5), (-10,5), (-4,0), (0,0),
-                                        (8,-7), (8,0), (8,7)))
-            and not any(blue(dx, dy) for dx, dy in ((5,0), (0,-9), (0,9), (14,0)))):
-        return center
+    # The fixed-height title bar shifts the scaled HUD in compact windows.
+    for y in ((top, top+5) if image.size == (1478, 859) else (top,)):
+        if (all(blue(dx, dy) for dx, dy in ((-10,-5), (-10,5), (-4,0), (0,0),
+                                            (8,-7), (8,0), (8,7)))
+                and not any(blue(dx, dy) for dx, dy in ((5,0), (0,-9), (0,9), (14,0)))):
+            return x, y
 
 
 def skip_candidate(image, words, side):

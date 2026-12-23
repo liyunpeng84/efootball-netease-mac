@@ -84,6 +84,18 @@ class MobileWindow(unittest.TestCase):
             sleep.assert_not_called()
             run.assert_not_called()
 
+    def test_compact_window_retains_normalized_points(self):
+        for scale in (1, 2):
+            frame = Image.new("RGB", (1222*scale, 715*scale))
+            frame.paste("red", (1120*scale, 650*scale, 1200*scale, 700*scale))
+            preview = mobile.preview_image(frame, (1478,859))
+            self.assertEqual(preview.size, (1478,859))
+            self.assertEqual(preview.getpixel((1403,811)), (255,0,0))
+            with self.assertRaises(SystemExit):
+                mobile.preview_image(frame, (1280,800))
+        with self.assertRaises(SystemExit):
+            mobile.preview_image(Image.new("RGB", (1222,716)), (1478,859))
+
     def test_transparent_titlebar_needs_exact_offset(self):
         for scale in (1, 2):
             frame = Image.new("RGBA", (1280*scale, 844*scale), "black")
