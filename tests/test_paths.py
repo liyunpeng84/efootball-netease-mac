@@ -8,6 +8,30 @@ from runtime_paths import ROOT, run_path
 
 
 class LocalPaths(unittest.TestCase):
+    def test_stage_then_install_without_downloading_again(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            game = root / "game"
+            game.mkdir()
+            version = game / "version"
+            version.write_bytes(b"old")
+            item = dict(path="version", op=2, size=3, md5="900150983cd24fb0d6963f7d28e17f72",
+                        url="https://ma172.gdl.netease.com/example")
+            manifest = dict(code=200, data=dict(main_content=dict(version_code="new", files=[item])))
+            args = ["update", "--root", str(game), "--origin-version", "old"]
+            def fetch(cmd, check):
+                Path(cmd[cmd.index("-o") + 1]).write_bytes(b"abc")
+            with patch.object(update, "UPDATES", root / "updates"), patch.object(
+                update, "fetch_diff", return_value=manifest
+            ), patch.object(update.subprocess, "run", side_effect=fetch) as download:
+                with patch("sys.argv", args + ["--stage"]):
+                    self.assertEqual(update.main(), 0)
+                self.assertEqual(version.read_bytes(), b"old")
+                with patch("sys.argv", args):
+                    self.assertEqual(update.main(), 0)
+                self.assertEqual(version.read_bytes(), b"abc")
+                download.assert_called_once()
+
     def test_outputs_stay_in_runs(self):
         self.assertEqual(Path(tempfile.gettempdir()), ROOT / "tmp")
         self.assertEqual(run_path(ROOT / "runs/example"), ROOT / "runs/example")

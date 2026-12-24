@@ -128,7 +128,9 @@ def download_one(root: Path, item: dict, no_resume: bool = False) -> tuple[str, 
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--check", action="store_true", help="只查询并保存清单")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--check", action="store_true", help="只查询并保存清单")
+    mode.add_argument("--stage", action="store_true", help="只下载校验，不改游戏目录")
     parser.add_argument("--origin-version", required=True)
     parser.add_argument("--root", type=Path, default=DEFAULT_ROOT)
     parser.add_argument("--workers", type=int, default=4)
@@ -171,13 +173,25 @@ def main() -> int:
     if not (root / "version").is_file() or root.stat().st_dev != UPDATES.stat().st_dev:
         raise ValueError("请核对游戏根目录和 version 文件，原子替换要求与项目在同一卷")
 
+    stage = inside(UPDATES, "stage")
+    pending = [item for item in files if not verified(inside(root, item["path"]), item)]
     done = 0
     with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, args.workers)) as pool:
-        futures = [pool.submit(download_one, root, item, args.no_resume) for item in files]
+        futures = [pool.submit(download_one, stage, item, args.no_resume) for item in pending]
         for future in concurrent.futures.as_completed(futures):
             rel_path, status = future.result()
             done += 1
-            log(f"{done}/{len(files)} {status}: {rel_path}")
+            log(f"{done}/{len(pending)} {status}: {rel_path}")
+
+    if args.stage:
+        log("staged only; game files unchanged")
+        return 0
+
+    for item in sorted(pending, key=lambda i: i["path"].lower() == "version"):
+        source = inside(stage, item["path"])
+        target = inside(root, item["path"])
+        target.parent.mkdir(parents=True, exist_ok=True)
+        os.replace(source, target)
 
     write_install_script_files(root, data.get("install_script", {}))
     log("diff update complete")
