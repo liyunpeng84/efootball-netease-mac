@@ -36,6 +36,12 @@ def picker(side, *labels):
 
 
 class InstructionsTests(unittest.TestCase):
+    def test_assignment_menu_without_last_row(self):
+        common = [("完成", 1002, 75), ("个别指示", 64, 141), ("盯人", 257, 143)]
+        screen = menu(*common, ("无", 75, 188), ("繁逼肪守", 89, 223), ("町人", 78, 258))
+        self.assertEqual(pc_defense.sidebar(screen), "types")
+        self.assertEqual(pc_defense.sidebar(menu(*common, ("无", 75, 188))), "players")
+
     def test_pause_on_newly_visible_controls_but_throttle_a_repeated_request(self):
         bare = hud()
         controls = hud()

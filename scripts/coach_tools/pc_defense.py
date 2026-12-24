@@ -30,7 +30,11 @@ def sidebar(screen):
     if screen.has(r"^(?:个别|个人)指示$", SIDEBAR):
         if all(screen.has(r"^防守" + n + "$", (30, y-14, 176, y+14)) for n, y in (("1", 336), ("2", 406))):
             return "overview"
-        if screen.has(r"^[反友][攻政].{1,2}$", (39, 278, 177, 307)) and screen.has("^无$", (39, 173, 177, 202)):
+        # Vision can omit the bottom row after a player is assigned.
+        if screen.has("^无$", (39, 173, 177, 202)) and (
+                screen.has(r"^[反友][攻政].{1,2}$", (39, 278, 177, 307))
+                or (screen.has(r"^[紧緊繁][逼通逦][防肪][守宇]$", (39, 208, 177, 236))
+                    and screen.has(r"^[盯叮町訂钉][人入]$", (39, 243, 177, 271)))):
             return "types"
         if screen.has(r"^(?:盯人|紧逼防守)$", (235, 124, 355, 156)):
             return "players"
