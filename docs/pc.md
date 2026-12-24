@@ -1,6 +1,6 @@
 # PC 教练赛
 
-[环境准备](setup.md) · [占用、续跑与福利](welfare.md) · [启动器](update.md)
+[环境准备](setup.md) · [占用、续跑与福利](welfare.md) · [启动器](update.md) · [本地读屏](../README.md#本地读屏)
 
 从项目根目录运行。只查进程用 `python3 -B scripts/game_power.py status`。下表每行都是独立任务，按需求选一行。比赛脚本会控制前台，结束时依次退出游戏、发烧游戏和 CrossOver。先确认该容器没有其他工作。
 
