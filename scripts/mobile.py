@@ -119,7 +119,7 @@ def preview_image(image, size):
     # game.swift maps the normalized preview back to the actual window bounds.
     allowed = {size, (size[0]*2, size[1]*2)}
     if size == (1478, 859):
-        allowed.update({(1222, 715), (2444, 1430)})
+        allowed.update({(1222, 715), (2444, 1430), (1224, 716), (2448, 1432), (1226, 717), (2452, 1434)})
     if image.size not in allowed:
         raise SystemExit(f"窗口尺寸 {image.size} 不符，请核对窗口尺寸与读图模式")
     return image.convert("RGB").resize(size)

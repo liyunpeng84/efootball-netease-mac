@@ -95,6 +95,10 @@ class MobileWindow(unittest.TestCase):
                 mobile.preview_image(frame, (1280,800))
         with self.assertRaises(SystemExit):
             mobile.preview_image(Image.new("RGB", (1222,716)), (1478,859))
+        for width, height in ((1224, 716), (1226, 717)):
+            for scale in (1, 2):
+                frame = Image.new("RGB", (width*scale, height*scale))
+                self.assertEqual(mobile.preview_image(frame, (1478,859)).size, (1478,859))
 
     def test_transparent_titlebar_needs_exact_offset(self):
         for scale in (1, 2):
