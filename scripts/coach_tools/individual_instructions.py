@@ -21,7 +21,7 @@ from run_state import RunState
 MAN, TIGHT = "盯人", "紧逼防守"
 KINDS = (MAN, TIGHT)
 TITLE = r"^(?:个别|个人)(?:指示|指令)$"
-TEAM = r"^(?:W)?球队阵容$"
+TEAM = r"^(?:W)?球队[阵降]容$"
 BACK = r"^(?:(?i:Esc))?返回(?:比赛)?[>〉›]?$"
 SLOT = re.compile(r"^(进攻|防守)(?:指示|指令)?([12一二①②])$")
 FOLDS = str.maketrans("個別緊盯隊員選擇鋒衛對陣術進練", "个别紧盯队员选择锋卫对阵术进练")
@@ -365,6 +365,18 @@ def menu_action(screen, game, log):
     needs_live_check(log, game, "现场定位阵容菜单、指示选项或选人确认控件")
 
 
+# Only shorten waits where the next sidebar has a distinct, verifiable layout.
+NEXT_SIDEBARS = {
+    "open-coach-tactics": {"tactics", "cup-tactics"},
+    "open-individual-instructions": {"overview"},
+    "open-defense-slot": {"types"},
+    "select-盯人": {"players"},
+    "select-紧逼防守": {"players"},
+    "return-from-verified-player": {"overview"},
+    "close-verified-overview": {"tactics", "cup-tactics"},
+}
+
+
 def prepare(game, match_dir, stop_file):
     """Called with the game controller lock held, before a timed clicker starts."""
     from coach_advance import FINAL_PAGES, classify
@@ -383,6 +395,7 @@ def prepare(game, match_dir, stop_file):
     active_menu_limit = end + 105
     transition_until = time.monotonic() + 5
     entered_pc_menu = False
+    expected = None
     while time.monotonic() < end:
         if stop_file.exists():
             raise RuntimeError("本场已停止，已保存个别指示进度")
@@ -428,6 +441,13 @@ def prepare(game, match_dir, stop_file):
             log.save("starting", active=None, picks=kept, extra_pair=False,
                      man_pairs=log.data.get("man_pairs", 1) if MAN in kept else 1)
         native = pc_defense.sidebar(screen) if log.phase not in {"starting", "pause-requested"} else None
+        if expected:
+            ready = native in expected
+            expected = None
+            if not ready:
+                # Discard the early frame. Never click through a transition.
+                time.sleep(.45)
+                continue
         if (log.phase == "returning" and log.data.get("pc_defense") and not native
                 and not pause_lineup(screen) and not positive_clock(screen) and time.monotonic() < transition_until):
             time.sleep(.25)
@@ -455,7 +475,9 @@ def prepare(game, match_dir, stop_file):
             transition_until = time.monotonic() + 5
             if point and entered_pc_menu:
                 end = max(end, min(active_menu_limit, time.monotonic() + 15))
-        time.sleep(0.8 if decision else 0.45)
+            if native:
+                expected = NEXT_SIDEBARS.get(name)
+        time.sleep(.35 if expected else .8 if decision else .45)
     if log.phase == "pause-requested" and positive_clock(screen):
         log.event("unverified", "pause-not-opened", game.image)
         log.save("pause-requested", reason="已请求暂停，比赛仍在进行")

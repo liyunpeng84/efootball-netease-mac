@@ -56,14 +56,15 @@ class Screen:
         return None
 
 
-def navigate(game, log, identify, destinations, seconds, *, retry_delays=None):
+def navigate(game, log, identify, destinations, seconds, *, retry_delays=None, initial=None):
     """Return the destination frame before clicking it. Each retry uses a fresh frame."""
     game.scanner = Screen.read
     deadline = time.monotonic() + seconds
     attempts = {}
     last_seen = "loading"
     while time.monotonic() < deadline:
-        screen = game.capture()
+        screen = initial if initial is not None else game.capture()
+        initial = None
         if screen.has(r"强制登录|其他设备.*登录|消耗资金.*挑战|确认支付|确认放弃"):
             raise RuntimeError(f"{log.phase} 出现需要决定的游戏提示")
         decision = identify(screen)

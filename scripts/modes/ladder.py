@@ -31,9 +31,10 @@ def season_reward_notice(screen):
 
 def home_notice(screen):
     if (screen.has(r"教练模式", (35, 30, 475, 95)) and
-            screen.has(r"^今日已经参加了\d+场教练天梯[,，]还可以尝试其余教练模式的玩法哦[。!！]?$",
-                       (239, 246, 876, 318))):
-        if screen.has(r"购买|消耗|支付|取消|花费|额外场次", (239, 215, 878, 457)):
+            screen.has(r"^今日已经参加了\d+场教练", (239, 246, 876, 318))):
+        reminder = r"^今日已经参加了\d+场教练天[梯样様][,，]还可以尝试其余教练模式的玩法哦[。!！]?$"
+        if (not screen.has(reminder, (239, 246, 876, 318))
+                or screen.has(r"购买|消耗|支付|取消|花费|额外场次|上限|无法参赛", (239, 215, 878, 457))):
             return WAIT
         return Decision("coach-count-notice", screen.point(r"^确定$", (365, 344, 756, 412)))
     return season_reward_notice(screen)
@@ -66,6 +67,10 @@ def entry(screen):
         return notice
     if is_home(screen):
         return Decision("ladder-home", screen.point(GO, RIGHT_FOOTER))
+    return ordinary_selector(screen) or lobby.identify(screen)
+
+
+def ordinary_selector(screen):
     # The trophy opens the four-card picker; only its upper-right card is ordinary coach.
     if lobby.match_lobby(screen):
         return Decision("ladder-trophy", (560, 284))
@@ -73,7 +78,7 @@ def entry(screen):
     coach = screen.point(r"^天梯赛[-一–—]教练$", (590, 165, 1045, 280))
     if manual and coach:
         return Decision("ordinary-coach-card", coach)
-    return lobby.identify(screen)
+    return None
 
 
 def active_next(screen):
@@ -150,7 +155,8 @@ def exit_receipt(screen):
         return Decision("verified-ladder-home")
     if receipt(screen) is not None:
         return finish(screen)
-    return WAIT
+    # Exit can land on Match. Reopen only the selector, never request a new match.
+    return ordinary_selector(screen) or WAIT
 
 
 def start_one(game, log):
@@ -202,6 +208,8 @@ def verify_home(game, log):
 def score_text(score):
     if not score:
         return "已结算，比分待核"
+    if isinstance(score, str):
+        return score
     home, away = score["home"], score["away"]
     goals, pens = score["goals"], score.get("penalties")
     if score.get("our_side") == "away" or (away == TEAM and home != away):

@@ -128,7 +128,7 @@ def inspect(game, log, *, refresh_if=None, claim=False):
     if in_dialog and ((refresh_dialog(first) and not refresh_if) or (reward_popup(first) and not claim)):
         raise RuntimeError("有待处理的任务弹窗，请先核对原操作")
     if not in_dialog:
-        navigate(game, log, open_task, {"ladder-daily-task"}, 105, retry_delays={"title-start": 12})
+        navigate(game, log, open_task, {"ladder-daily-task"}, 105, retry_delays={"title-start": 12}, initial=first)
     screen, card = current_task(game, log)
     log.event("observed", "daily-task-before", game.image, **card)
     if (refresh_if and card["state"] == "pending" and re.search(refresh_if, card["reward"] or "")

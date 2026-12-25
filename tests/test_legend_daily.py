@@ -29,6 +29,17 @@ class DailyTaskTests(unittest.TestCase):
             self.assertIsNone(route(menu(*labels, ("确定", 559, 379), ("购买额外场次", 510, 320))).point)
             self.assertEqual(route(menu(*labels, ("确定", 559, 379))).point, (559, 379))
 
+    def test_count_reminder_is_not_a_limit_and_never_clicks_through(self):
+        from modes import ladder
+        home = [("教练模式", 246, 59), ("传奇之路", 1032, 147), ("前往比赛", 1031, 615)]
+        for text, point in [("今日已经参加了5场教练天样,还可以尝试其余教练模式的玩法哦", (559, 379)),
+                            ("今日已经参加了5场教练天梯,已达上限", None)]:
+            frame = menu(*home, (text, 560, 283), ("确定", 559, 379))
+            self.assertEqual(ladder.exit_receipt(frame).point, point)
+            self.assertEqual(legend.open_task(frame).point, point)
+        self.assertEqual(legend.open_task(menu(*home)).page, "legend-road")
+        self.assertEqual(score_text("因掉线被判负（未显示比分）"), "因掉线被判负（未显示比分）")
+
     def test_ladder_home_opens_legend_and_daily_header_is_required(self):
         home = menu(("教练模式", 249, 58), ("传奇之路", 1023, 145), ("前往比赛>", 1038, 614))
         self.assertEqual(legend.open_task(home).point, (1023, 145))

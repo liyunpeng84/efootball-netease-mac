@@ -10,7 +10,7 @@ from coach_skip import Decision
 from coach_tools import individual_instructions as ins
 from coach_tools import pc_defense, session
 from coach_tools.navigation import Screen
-from match_timing import defense_times
+from match_timing import action_gaps, defense_times
 from modes import peak
 from run_state import RunState
 from test_ladder_run import menu
@@ -36,6 +36,35 @@ def picker(side, *labels):
 
 
 class InstructionsTests(unittest.TestCase):
+    def test_action_timing_never_bridges_runs(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp)/"events.jsonl"
+            path.write_text('{"event":"click","page":"a","time":"2026-01-01T00:00:00+00:00"}\n'
+                            '{"event":"key","page":"b","time":"2026-01-01T00:00:01.500+00:00"}\n')
+            self.assertEqual(action_gaps([path, path]), {"a": [1.5, 1.5]})
+
+    def test_pause_footer_and_assignment_variants(self):
+        footer = ("球队降容", 659, 616)
+        self.assertIsNone(ins.pause_lineup(menu(footer)))
+        self.assertEqual(ins.pause_lineup(menu(footer, ("比赛回放", 150, 164))), (659, 616))
+        frame = menu(("完成", 1002, 75), ("个别指示", 64, 141), ("盯人", 257, 143),
+                     ("无", 75, 188), ("終逼肪守", 89, 223), ("町人", 78, 258))
+        self.assertEqual(pc_defense.sidebar(frame), "types")
+
+    def test_early_stale_sidebar_is_not_clicked_twice(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(ins.time, "sleep") as sleep:
+            match = Path(tmp)
+            game = Mock(image=match/"game.jpg", pinned=(10, 20, {}))
+            game.image.touch()
+            log = RunState(match/"individual-instructions", mode="individual-instructions")
+            log.save("lineup", kickoff_evidence="kickoff.jpg")
+            game.capture.side_effect = [menu(), menu(), menu(), RuntimeError("stop test")]
+            with patch.object(pc_defense, "sidebar", side_effect=["lineup", "lineup", "tactics"]):
+                with self.assertRaisesRegex(RuntimeError, "stop test"):
+                    ins.prepare(game, match, match/"STOP_TAPS")
+            self.assertEqual([c.args[0] for c in game.action.call_args_list], [(119, 251), (117, 328)])
+            self.assertEqual([c.args[0] for c in sleep.call_args_list][:2], [.35, .45])
+
     def test_assignment_menu_without_last_row(self):
         common = [("完成", 1002, 75), ("个别指示", 64, 141), ("盯人", 257, 143)]
         screen = menu(*common, ("无", 75, 188), ("繁逼肪守", 89, 223), ("町人", 78, 258))

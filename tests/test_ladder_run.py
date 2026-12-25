@@ -83,6 +83,16 @@ class NavigationTests(unittest.TestCase):
         ordinary = menu(*cards, ("天梯赛-教练", 698, 220))
         self.assertEqual(ladder.entry(ordinary), Decision("ordinary-coach-card", (698, 220)))
 
+    def test_return_via_lobby_reuses_first_frame_and_stops_before_new_request(self):
+        tab = menu(("比赛活动", 148, 462), ("天梯巅峰赛", 495, 464), ("我的联赛", 811, 285))
+        cards = menu(("天梯赛-手动", 212, 220), ("天梯赛-教练", 698, 220))
+        home = menu(("教练模式", 252, 59), ("传奇之路", 980, 143), ("前往比赛", 1039, 614))
+        game = Mock()
+        game.capture.side_effect = [cards, home]
+        with patch.object(navigation.time, "sleep"):
+            navigation.navigate(game, Mock(), ladder.exit_receipt, {"verified-ladder-home"}, 10, initial=tab)
+        self.assertEqual([c.args[0] for c in game.action.call_args_list], [(560, 284), (698, 220)])
+
     def test_peak_home_and_other_rewards_do_not_qualify(self):
         home = [("教练模式", 252, 59), ("传奇之路", 980, 143), ("前往比赛>", 1039, 614)]
         self.assertTrue(ladder.is_home(menu(*home)))

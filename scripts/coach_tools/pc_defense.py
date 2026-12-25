@@ -33,7 +33,7 @@ def sidebar(screen):
         # Vision can omit the bottom row after a player is assigned.
         if screen.has("^无$", (39, 173, 177, 202)) and (
                 screen.has(r"^[反友][攻政].{1,2}$", (39, 278, 177, 307))
-                or (screen.has(r"^[紧緊繁][逼通逦][防肪][守宇]$", (39, 208, 177, 236))
+                or (screen.has(r"^[紧緊繁終][逼通逦][防肪][守宇]$", (39, 208, 177, 236))
                     and screen.has(r"^[盯叮町訂钉][人入]$", (39, 243, 177, 271)))):
             return "types"
         if screen.has(r"^(?:盯人|紧逼防守)$", (235, 124, 355, 156)):

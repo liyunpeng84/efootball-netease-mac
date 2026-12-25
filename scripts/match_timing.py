@@ -7,6 +7,7 @@ import re
 import sys
 from datetime import datetime, timedelta
 from pathlib import Path
+from statistics import median
 from zoneinfo import ZoneInfo
 
 
@@ -76,6 +77,19 @@ def defense_times(match_dir):
     return elapsed(stamps[kickoff], stamps[overview]), elapsed(stamps[overview], end)
 
 
+def action_gaps(paths):
+    """Time from a logged input to the next event, never across files."""
+    gaps = {}
+    for path in paths:
+        previous = None
+        for item in rows(path):
+            if previous and previous.get("event") in {"click", "key"}:
+                gap = elapsed(previous["time"], item["time"])
+                gaps.setdefault(previous["page"], []).append(gap)
+            previous = item
+    return gaps
+
+
 def history(directory):
     config = json.loads((directory / "config.json").read_text(encoding="utf-8"))
     mode = config["mode"]
@@ -133,6 +147,8 @@ def main():
     old.add_argument("directories", nargs="+", type=Path)
     defense = commands.add_parser("defense", help="用逐场截图和回读时间比较防守设置，精确到 0.1 秒")
     defense.add_argument("directories", nargs="+", type=Path, help="含 individual-instructions 的比赛目录")
+    gaps = commands.add_parser("gaps", help="按按钮汇总输入记录到下一事件的间隔（含加载和中断）")
+    gaps.add_argument("paths", nargs="+", type=Path, help="同类轮次的 events.jsonl")
     files = commands.add_parser("files", help="按提供的顺序计算原始证据文件最后写入时间的间隔")
     files.add_argument("paths", nargs="+", type=Path)
     files.add_argument("--trigger", type=datetime.fromisoformat, help="带时区的起点时间")
@@ -141,6 +157,12 @@ def main():
         if args.command == "history":
             for directory in args.directories:
                 history(directory)
+        elif args.command == "gaps":
+            samples = action_gaps(args.paths)
+            if not samples:
+                raise ValueError("没有可配对的点击或按键事件")
+            for page, values in sorted(samples.items(), key=lambda item: max(item[1]), reverse=True):
+                print(f"{page}　{len(values)} 次　中位 {median(values):.2f} 秒　最长 {max(values):.2f} 秒")
         elif args.command == "defense":
             for directory in args.directories:
                 times = defense_times(directory)
