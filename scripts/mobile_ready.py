@@ -15,9 +15,16 @@ SIZES = {(1478, 859): [mobile.GAME], (1280, 800): [mobile.GAME, "--full"]}
 
 
 def stage(words):
-    text = "".join(mobile.label(w["text"]) for w in words)
+    labels = [mobile.label(w["text"]) for w in words]
+    # The rewards menu has a tab named 登录活动, even when already signed in.
+    promo = {"每日任务", "每日福利", "登录活动"} <= set(labels)
+    if promo:
+        labels = [name for name in labels if name != "登录活动"]
+    text = "".join(labels)
     if any(k in text for k in (*mobile.BLOCKED, "隐私政策", "同意协议", "切换账号")):
         raise SystemExit("需本人核对，停止读屏")
+    if promo:
+        return "提示"
     if "资源更新成功，请重启游戏" in text:
         return "重启"
     if "检查到有更新，确定更新吗" in text and "大小" in text and "取消" in text:
