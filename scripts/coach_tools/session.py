@@ -176,7 +176,9 @@ def menu_click(info, window, point, size):
             and 0 <= b["X"] <= 80 and point[0] >= 900 and 35 <= point[1] <= 200
             and any(w["pid"] == owner and w["owner"] in ("通知中心", "Notification Center", "NotificationCenter")
                     for w in info["windows"])):
-        raise RuntimeError("菜单被遮挡，未点击，请核对窗口和通知")
+        name = next((w["owner"] for w in info["windows"] if w["pid"] == owner), "未知")
+        raise RuntimeError(f"菜单被遮挡，未点击。屏幕点 ({x:.0f}, {y:.0f}) 属于 {name} PID={owner}，"
+                           "请单独检查遮挡窗口，排除后重新读屏")
     moved = dict(window, bounds=dict(b, X=-350))
     require_window(window)
     move_game(window, -350)

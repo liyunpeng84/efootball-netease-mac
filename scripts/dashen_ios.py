@@ -69,9 +69,48 @@ print(val as? String ?? "")
     session.click_at(w,{'wallet':(118,316),'video':(468,316),'sign':(380,407)}[cmd],size)
 
 
+def quit_app(pid, recover=False):
+    def identity():
+        r = subprocess.run(['ps','-ww','-p',str(pid),'-o','lstart=,comm='],
+                           capture_output=True, text=True, timeout=4)
+        if r.returncode == 1 and not r.stdout.strip() and not r.stderr:
+            return None
+        r.check_returncode()
+        value = r.stdout.strip()
+        if value.split(None, 5)[-1:] != [str(APP/'godlike_iOS')]:
+            raise RuntimeError('大神进程路径不符')
+        return value
+
+    original = identity()
+    if not original:
+        raise RuntimeError('原进程不存在，请重新核对')
+
+    def still_stuck():
+        if identity() != original:
+            raise RuntimeError('大神进程已变化')
+        if recover:
+            ids = subprocess.check_output(['pgrep','-x','godlike_iOS'], text=True, timeout=4)
+            if ids.split() != [str(pid)] or any(w['pid']==pid for w in session.read_info()['windows']):
+                raise RuntimeError('大神已有窗口或进程不唯一，请重新核对')
+
+    still_stuck()
+    try:
+        subprocess.run(['osascript','-e',f'tell application id "{BUNDLE}" to quit'],timeout=4)
+    except subprocess.TimeoutExpired:
+        pass
+    for sig, polls in [(signal.SIGTERM, 10), (signal.SIGKILL, 25), (None, 10)]:
+        for _ in range(polls):
+            if identity() is None:
+                return
+            time.sleep(.2)
+        if sig is None or (sig == signal.SIGKILL and not recover):
+            raise RuntimeError('大神进程未退出，请检查窗口')
+        still_stuck()
+        os.kill(pid, sig)
+
 def action(cmd,args):
     if cmd=='open':
-        subprocess.run(['open',APP],check=True)
+        subprocess.run(['open',APP],check=True,timeout=15)
         time.sleep(3)
         if getattr(args,'fit',False):
             w=window()
@@ -88,27 +127,11 @@ def action(cmd,args):
             subprocess.run([SCRIPTS/'mobile/game', 'close-host'], check=True)
         return
     if cmd=='close-app':
-        pid=window()['pid']
-        def alive():
-            r=subprocess.run(['ps','-p',str(pid),'-o','comm='],capture_output=True,text=True)
-            return r.stdout.strip()==str(APP/'godlike_iOS')
-        if not alive():
-            raise RuntimeError('应用路径有变化')
-        try:
-            subprocess.run(['osascript','-e',f'tell application id "{BUNDLE}" to quit'],timeout=4)
-        except subprocess.TimeoutExpired:
-            pass
-        for _ in range(10):
-            if not alive():
-                return
-            time.sleep(.2)
-        if alive():
-            os.kill(pid,signal.SIGTERM)
-        for _ in range(20):
-            if not alive():
-                return
-            time.sleep(.25)
-        raise RuntimeError('大神进程未退出，请检查窗口')
+        return quit_app(window()['pid'])
+    if cmd=='recover':
+        with exclusive(ROOT / 'GAME_CONTROL.lock'):
+            quit_app(args.pid, recover=True)
+            return action('open', args)
     with tempfile.TemporaryDirectory() as tmp:
         f=Path(tmp)/'screen.png'
         try:
@@ -116,7 +139,7 @@ def action(cmd,args):
         except RuntimeError:
             if cmd!='open':
                 raise
-            subprocess.run(['open','-b',BUNDLE],check=True)
+            subprocess.run(['open','-b',BUNDLE],check=True,timeout=15)
             time.sleep(2)
             w,size=capture(f)
         if cmd=='shot':
@@ -166,6 +189,7 @@ def action(cmd,args):
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__)
     sub=p.add_subparsers(dest='command',required=True)
+    sub.add_parser('recover', help='仅恢复已确认卡死、无窗口的独占进程').add_argument('pid',type=int)
     sub.add_parser('open').add_argument('--fit',action='store_true')
     for name in ('read','close','close-app','hub','wallet','video','sign'):
         sub.add_parser(name)

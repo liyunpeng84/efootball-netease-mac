@@ -40,12 +40,50 @@ class MobileWindow(unittest.TestCase):
                 read.assert_not_called()
                 run.assert_called_once_with([mobile.GAME, action], check=True)
 
+    def dashen_process(self, start="07:00:00"):
+        return Mock(returncode=0, stdout=f"Mon Dec 28 {start} 2026    {dashen_ios.APP / 'godlike_iOS'}")
+
+    def test_dashen_recovery_checks_window_and_process_again_before_signal(self):
+        alive = self.dashen_process()
+        for windows, last in [([{"pid":42,"onscreen":False}], alive), ([], self.dashen_process("07:01:00"))]:
+            with patch.object(dashen_ios.subprocess, "run", side_effect=[alive, alive, None]+[alive]*10+[last]), \
+                    patch.object(dashen_ios.subprocess, "check_output", return_value="42"), \
+                    patch.object(dashen_ios.session, "read_info", side_effect=[{"windows":[]},{"windows":windows}]), \
+                    patch.object(dashen_ios.time, "sleep"), patch.object(dashen_ios.os, "kill") as kill:
+                with self.assertRaisesRegex(RuntimeError, "已有窗口|进程已变化"):
+                    dashen_ios.quit_app(42, recover=True)
+                kill.assert_not_called()
+
+    def test_dashen_recovery_reopens_after_verified_exit(self):
+        alive = self.dashen_process()
+        args = Mock(pid=42)
+        recover = dashen_ios.action
+        with patch.object(dashen_ios.subprocess, "run", side_effect=[alive, alive, None]+[alive]*11+
+                          [Mock(returncode=1, stdout="", stderr="")]), \
+                patch.object(dashen_ios.subprocess, "check_output", return_value="42"), \
+                patch.object(dashen_ios.session, "read_info", return_value={"windows":[]}), \
+                patch.object(dashen_ios.time, "sleep"), patch.object(dashen_ios.os, "kill") as kill, \
+                patch.object(dashen_ios, "action") as action:
+            recover("recover", args)
+            kill.assert_called_once_with(42, dashen_ios.signal.SIGTERM)
+            action.assert_called_with("open", args)
+
+    def test_menu_blocker_identified_without_clicking(self):
+        info = {"windows":[{"pid":42,"owner":"CoreServicesUIAgent"}]}
+        game = {"pid":12,"bounds":dict(X=53,Y=30,Width=1280,Height=748)}
+        with patch.object(dashen_ios.session,"screen_point_owner",return_value=42), \
+                patch.object(dashen_ios.session,"click_at") as click:
+            with self.assertRaisesRegex(RuntimeError, "CoreServicesUIAgent PID=42"):
+                dashen_ios.session.menu_click(info,game,(560,284),(1120,655))
+            click.assert_not_called()
+
     def test_dashen_closes_before_host(self):
         with patch.object(dashen_ios, "window", return_value={"pid": 42}), \
                 patch.object(dashen_ios.subprocess, "run") as run:
-            run.side_effect = [Mock(stdout=str(dashen_ios.APP / "godlike_iOS")), None, Mock(stdout=""), None]
+            alive = self.dashen_process()
+            run.side_effect = [alive, alive, None, Mock(returncode=1, stdout="", stderr=""), None]
             dashen_ios.action("close", None)
-            self.assertEqual(run.call_args_list[1].args[0][0], "osascript")
+            self.assertEqual(run.call_args_list[2].args[0][0], "osascript")
             run.assert_called_with([mobile.GAME, "close-host"], check=True)
 
     def test_unique_label_and_unsafe_pages(self):
