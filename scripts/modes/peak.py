@@ -41,7 +41,7 @@ def home_values(screen):
     return {
         "remaining": quota(screen),
         "points": ladder.number(
-            screen.value(r"天梯积分[:：]?(\d+)", (475, 455, 668, 520))
+            screen.value(r"天[梯棉]积分[:：]?(\d+)", (475, 455, 668, 520))
             or screen.value(r"^(\d{4,5})$", (535, 467, 668, 507))
         ),
         "rank": screen.value(r"^(\S+联赛)$", (255, 494, 397, 550)),
@@ -62,7 +62,7 @@ def from_lobby(screen):
     if peak_home(screen):
         return Decision("peak-home")
     if lobby.match_lobby(screen):
-        return Decision("ladder-trophy", (560, 284))
+        return Decision("ladder-trophy", (560, 460))
     ordinary = screen.has(r"^天梯赛[-一–—]教练$", (590, 165, 1045, 280))
     manual = screen.has(r"^天梯巅峰赛[-一–—]手动$", (65, 377, 505, 464))
     coach = screen.point(r"^天梯巅峰赛[-一–—]教[练缘]$", (588, 375, 1085, 475))

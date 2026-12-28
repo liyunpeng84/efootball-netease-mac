@@ -68,7 +68,7 @@ class NavigationTests(unittest.TestCase):
 
     def test_match_tab_and_trophy_are_separate(self):
         misread = menu(("比赛活动", 147, 467), ("天様巅峰赛", 495, 461), ("我的联赛", 812, 285))
-        self.assertEqual(ladder.entry(misread), Decision("ladder-trophy", (560, 284)))
+        self.assertEqual(ladder.entry(misread), Decision("ladder-trophy", (560, 460)))
         hub = menu(("推荐", 302, 75), ("比赛", 432, 75), ("俱乐部", 559, 75),
                    ("天梯巅峰赛", 165, 540))
         self.assertEqual(lobby.identify(hub), Decision("match-tab", (432, 75)))
@@ -91,7 +91,7 @@ class NavigationTests(unittest.TestCase):
         game.capture.side_effect = [cards, home]
         with patch.object(navigation.time, "sleep"):
             navigation.navigate(game, Mock(), ladder.exit_receipt, {"verified-ladder-home"}, 10, initial=tab)
-        self.assertEqual([c.args[0] for c in game.action.call_args_list], [(560, 284), (698, 220)])
+        self.assertEqual([c.args[0] for c in game.action.call_args_list], [(560, 460), (698, 220)])
 
     def test_peak_home_and_other_rewards_do_not_qualify(self):
         home = [("教练模式", 252, 59), ("传奇之路", 980, 143), ("前往比赛>", 1039, 614)]

@@ -1,3 +1,6 @@
+import base64
+import json
+from datetime import datetime
 import unittest
 from contextlib import ExitStack
 from itertools import count
@@ -9,6 +12,23 @@ import game_power
 
 
 class LauncherTests(unittest.TestCase):
+    def test_only_latest_success_from_current_game_session_counts(self):
+        started = datetime(2025, 1, 1)
+        event = dict(gameid="ma172", step="ntGameLoginSuccess_sauthCallback",
+                     res_code=200, timestamp="2025-01-01 01:00:00")
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "log"
+            def append(**changes):
+                with path.open("ab") as f:
+                    f.write(base64.b64encode(json.dumps(dict(event, **changes)).encode()) + b"\r\n")
+            append()
+            self.assertEqual(game_power.login_callback(path, started), "2025-01-01T01:00:00")
+            self.assertIsNone(game_power.login_callback(path, datetime(2025, 1, 2)))
+            for changes in [dict(step="login_start"), dict(gameid="other"), dict(res_code=401)]:
+                append(**changes)
+                self.assertIsNone(game_power.login_callback(path, started))
+
+
     @patch.object(game_power.subprocess, "run")
     def test_restore_only_a_single_hidden_fever_window(self, run):
         window = dict(owner=game_power.FEVER, pid=123, onscreen=False, title="网易发烧游戏",

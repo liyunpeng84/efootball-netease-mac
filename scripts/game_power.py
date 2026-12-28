@@ -2,6 +2,8 @@
 """Open eFootball to its title screen or quit its three apps in order."""
 
 import argparse
+import base64
+from datetime import datetime
 import fcntl
 import json
 import re
@@ -17,8 +19,9 @@ from runtime_paths import ROOT, SCRIPTS
 LAUNCHER = Path.home() / "Applications/CrossOver/网易发烧游戏.app"
 CXSTART = Path("/Applications/CrossOver.app/Contents/SharedSupport/CrossOver/bin/cxstart")
 LAUNCHER_BOTTLE = "win10"
-BOTTLE_SHORTCUT = (Path.home() / "Library/Application Support/CrossOver/Bottles" / LAUNCHER_BOTTLE
-                   / "drive_c/users/crossover/AppData/Roaming/Microsoft/Windows/Start Menu/Programs/网易发烧游戏.lnk")
+APPDATA = (Path.home() / "Library/Application Support/CrossOver/Bottles" / LAUNCHER_BOTTLE
+                   / "drive_c/users/crossover/AppData")
+BOTTLE_SHORTCUT = APPDATA / "Roaming/Microsoft/Windows/Start Menu/Programs/网易发烧游戏.lnk"
 OCR = session.MACTL.with_name("ocr")
 QUIT_SCRIPT = SCRIPTS / "coach_tools/quit_native.applescript"
 APP_NAMES = ("eFootballOnline.exe", "FeverGamesInstaller.exe", "CrossOver")
@@ -66,8 +69,34 @@ def ensure_no_controller():
     if hits:
         raise RuntimeError('match controller already running')
 
+def login_callback(path, started):
+    """Only expose the latest game's success timestamp, never SDK identifiers."""
+    with path.open("rb") as stream:
+        stream.seek(max(0, path.stat().st_size - 65536))
+        last = stream.readlines()[-1].strip()
+    event = json.loads(base64.b64decode(last, validate=True))
+    if (isinstance(event, dict) and event.get("gameid") == "ma172"
+            and event.get("step") == "ntGameLoginSuccess_sauthCallback"
+            and str(event.get("res_code")) == "200"):
+        stamp = datetime.strptime(event["timestamp"], "%Y-%m-%d %H:%M:%S")
+        if started <= stamp <= datetime.now():
+            return stamp.isoformat()
+
+
 def status():
-    return session_status()
+    result = session_status()
+    games = [p for p in result["processes"] if APP_COMMAND[GAME].search(p["command"])]
+    if len(games) == 1:
+        pid = games[0]["pid"]
+        result["game_login_success_at"] = None
+        try:
+            start = subprocess.check_output(["ps", "-p", str(pid), "-o", "lstart="],
+                                            text=True, timeout=3).strip()
+            result["game_login_success_at"] = login_callback(
+                APPDATA / "Local/jf_temp.log", datetime.strptime(start, "%a %b %d %H:%M:%S %Y"))
+        except (OSError, subprocess.SubprocessError, IndexError, KeyError, TypeError, ValueError):
+            pass  # Missing, partial or unrecognized evidence is inconclusive.
+    return result
 
 
 def _ocr(path):

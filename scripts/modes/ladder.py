@@ -73,7 +73,7 @@ def entry(screen):
 def ordinary_selector(screen):
     # The trophy opens the four-card picker; only its upper-right card is ordinary coach.
     if lobby.match_lobby(screen):
-        return Decision("ladder-trophy", (560, 284))
+        return Decision("ladder-trophy", (560, 460))
     manual = screen.point(r"^天梯赛[-一–—]手动$", (65, 165, 465, 280))
     coach = screen.point(r"^天梯赛[-一–—]教练$", (590, 165, 1045, 280))
     if manual and coach:

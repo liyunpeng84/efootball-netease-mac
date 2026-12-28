@@ -4,10 +4,29 @@ import unittest
 from pathlib import Path
 from unittest.mock import Mock, patch
 
+import peak_pending
 from coach_skip import Decision
 from modes import peak, tour
 from run_state import RunState
 from test_ladder_run import menu
+
+
+class PendingTests(unittest.TestCase):
+    def test_pending_only_routes_from_lobby_and_stops_before_new_entry(self):
+        lobby = menu(("推荐", 300, 77), ("比赛", 430, 77), ("俱乐部", 560, 77))
+        self.assertEqual(peak_pending.route(lobby).page, "match-tab")
+        home = menu(("教练天梯巅峰赛", 210, 70), ("本周可参赛场次:15", 190, 191))
+        self.assertEqual(peak_pending.route(home), Decision("peak-home"))
+        self.assertEqual(peak.home_values(menu(("天棉积分：2567", 550, 480)))["points"], 2567)
+        for screen in [menu(("菜单", 990, 70), ("开始游戏", 610, 550)),
+                       menu(("连续比赛", 510, 199)), menu(("重新连接", 530, 360))]:
+            with self.assertRaises(RuntimeError):
+                peak_pending.route(screen)
+
+    def test_pending_receipt_is_not_confirmed_by_probe(self):
+        receipt = menu(("连续比赛已完成", 550, 320), ("已完成5场连续比赛", 550, 390),
+                       ("确定", 550, 475))
+        self.assertEqual(peak_pending.route(receipt), Decision("peak-receipt"))
 
 
 class TourTests(unittest.TestCase):
