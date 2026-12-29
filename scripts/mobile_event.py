@@ -7,6 +7,8 @@ import tempfile
 import time
 from pathlib import Path
 
+from PIL import Image
+
 import mobile
 import mobile_ready as ready
 from runtime_paths import ROOT, exclusive, run_path
@@ -90,6 +92,21 @@ def icon(image, y):
         return "可领取"
     if slope > 18 and stem < 14:
         return "已领取"
+
+
+def verify(folder):
+    """Recheck the latest saved daily row without accessing the live window."""
+    path = max(folder.glob("event-*-receipt.jpg"), default=None)
+    if path is None:
+        raise SystemExit("赛事币未核实：本轮缺少蓝勾回执，先查任务行，勿盲目重领")
+    words = json.loads(subprocess.check_output([mobile.OCR, path, "--json"], timeout=8))
+    row = daily(words)
+    with Image.open(path) as image:
+        if (image.size == SIZE and page(words)[0] == "任务" and row and row[0] == 2
+                and icon(image, row[1]+13) == "已领取"):
+            print(f"今日观赛 2/2，已领取，档位 {row[3]}，回执余额 {row[2]}，{path.name}")
+            return
+    raise SystemExit("赛事币待核：回执未同时确认任务行、2/2 和蓝勾，不重复领取")
 
 
 def run(frame, folder):
@@ -186,8 +203,12 @@ def run(frame, folder):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", type=run_path, help="本轮 .local/runs/ 下的目录")
-    parser.add_argument("--start", action="store_true", help="先启动或置前手游")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--start", action="store_true", help="先启动或置前手游")
+    mode.add_argument("--verify", action="store_true", help="只核对本轮已保存的赛事币回执")
     args = parser.parse_args()
+    if args.verify:
+        return verify(args.folder)
     args.folder.mkdir(parents=True, exist_ok=True)
     with exclusive(ROOT / "GAME_CONTROL.lock"), tempfile.TemporaryDirectory() as tmp:
         frame = Path(tmp)/"frame.jpg"

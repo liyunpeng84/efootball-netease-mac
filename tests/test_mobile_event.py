@@ -18,6 +18,19 @@ def panel(minutes, balance):
 
 
 class MobileEvent(unittest.TestCase):
+    def test_verify_saved_receipt(self):
+        folder = Mock()
+        folder.glob.return_value = []
+        with self.assertRaisesRegex(SystemExit, "缺少"):
+            event.verify(folder)
+        folder.glob.return_value = [event.ROOT / "event-1-receipt.jpg"]
+        with patch.object(event.subprocess, "check_output", return_value=json.dumps(panel(2, 500))), \
+             patch.object(event.Image, "open", return_value=Image.new("RGB", event.SIZE)), \
+             patch.object(event, "icon", side_effect=["可领取", "已领取"]):
+            with self.assertRaisesRegex(SystemExit, "待核"):
+                event.verify(folder)
+            event.verify(folder)
+
     def test_open_and_guard_login(self):
         tabs = [word(t) for t in ("每日福利", "登录活动", "每日任务")]
         self.assertEqual(event.page(tabs + [word("X", 1414, 78)])[0], "推荐")
