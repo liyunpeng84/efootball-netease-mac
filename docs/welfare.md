@@ -6,6 +6,8 @@
 
 ## 先检查占用
 
+大神正常退出途中如果进程路径短暂消失，脚本会再查一次原 PID。只有确认进程已消失才按退出处理。路径仍异常时先核对窗口和进程归属，不能据此强退。
+
 ```sh
 lsof .local/GAME_CONTROL.lock
 pgrep -fl 'run_matches\.py|coach_advance\.py|mobile\.py|league\.py|challenge\.py|dashen_ios\.py|android_welfare\.py'

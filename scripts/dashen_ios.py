@@ -70,7 +70,7 @@ print(val as? String ?? "")
 
 
 def quit_app(pid, recover=False):
-    def identity():
+    def identity(*, quitting=False):
         r = subprocess.run(['ps','-ww','-p',str(pid),'-o','lstart=,comm='],
                            capture_output=True, text=True, timeout=4)
         if r.returncode == 1 and not r.stdout.strip() and not r.stderr:
@@ -78,6 +78,11 @@ def quit_app(pid, recover=False):
         r.check_returncode()
         value = r.stdout.strip()
         if value.split(None, 5)[-1:] != [str(APP/'godlike_iOS')]:
+            # During exit ps can lose the executable path before the PID disappears.
+            if quitting:
+                time.sleep(.2)
+                if identity() is None:
+                    return None
             raise RuntimeError('大神进程路径不符')
         return value
 
@@ -100,7 +105,7 @@ def quit_app(pid, recover=False):
         pass
     for sig, polls in [(signal.SIGTERM, 10), (signal.SIGKILL, 25), (None, 10)]:
         for _ in range(polls):
-            if identity() is None:
+            if identity(quitting=True) is None:
                 return
             time.sleep(.2)
         if sig is None or (sig == signal.SIGKILL and not recover):

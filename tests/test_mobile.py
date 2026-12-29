@@ -43,6 +43,20 @@ class MobileWindow(unittest.TestCase):
     def dashen_process(self, start="07:00:00"):
         return Mock(returncode=0, stdout=f"Mon Dec 28 {start} 2026    {dashen_ios.APP / 'godlike_iOS'}")
 
+    def test_dashen_exit_rechecks_missing_path_without_signalling(self):
+        alive = self.dashen_process()
+        unknown = Mock(returncode=0, stdout="(exiting)")
+        gone = Mock(returncode=1, stdout="", stderr="")
+        for last in (gone, unknown, alive):
+            with patch.object(dashen_ios.subprocess, "run", side_effect=[alive, alive, None, unknown, last]), \
+                    patch.object(dashen_ios.time, "sleep"), patch.object(dashen_ios.os, "kill") as kill:
+                if last is gone:
+                    dashen_ios.quit_app(42)
+                else:
+                    with self.assertRaisesRegex(RuntimeError, "路径不符"):
+                        dashen_ios.quit_app(42)
+                kill.assert_not_called()
+
     def test_dashen_recovery_checks_window_and_process_again_before_signal(self):
         alive = self.dashen_process()
         for windows, last in [([{"pid":42,"onscreen":False}], alive), ([], self.dashen_process("07:01:00"))]:
