@@ -24,7 +24,7 @@ def stage(words):
     for key in ("验证码", "用户协议", "隐私政策", "同意协议", "切换账号", *mobile.BLOCKED):
         if key in text:
             # Never print page text or account details.
-            raise SystemExit(f"需本人核对，停止读屏（触发词「{key}」，未点击）")
+            raise SystemExit(f"AI 核对触发原因，区分活动与认证（触发词「{key}」，未点击）")
     if promo:
         return "提示"
     if "资源更新成功，请重启游戏" in text:

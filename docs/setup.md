@@ -4,7 +4,7 @@
 
 ## 共用工具
 
-用 `xcode-select -p` 和 `swiftc --version` 检查开发工具。缺少时用 `xcode-select --install`，由本人完成安装。准备 Python 3.9 或以上版本。已能导入 Pillow 的环境可直接执行最后两行。
+用 `xcode-select -p` 和 `swiftc --version` 检查开发工具。缺少时用 `xcode-select --install`，跟进安装到工具可用，仅系统要求输入管理员凭据时由本人输入。准备 Python 3.9 或以上版本。已能导入 Pillow 的环境可直接执行最后两行。
 
 ```sh
 mkdir -p .local/tmp
@@ -21,7 +21,7 @@ scripts/coach_tools/mactl check
 ## PC 端游
 
 1. 安装 [CrossOver](https://www.codeweavers.com/crossover)。新装可用名为 `win10` 的 Windows 10 64 位容器。已有可用容器先保留。
-2. 从[网易发烧游戏](https://fever.163.com/)下载安装程序，在该容器内安装。通过启动器安装[实况足球 ONLINE](https://skol.163.com/)。默认路径为 `C:\FeverApps\FOOTBALL`。先手动进大厅，再退出重开验证。
+2. 从[网易发烧游戏](https://fever.163.com/)下载安装程序，在该容器内安装。通过启动器安装[实况足球 ONLINE](https://skol.163.com/)。默认路径为 `C:\FeverApps\FOOTBALL`。先进入大厅，再退出重开验证。
 3. 确认快捷方式 `~/Applications/CrossOver/网易发烧游戏.app`。不同路径核对 [game_power.py](../scripts/game_power.py) 开头的常量，更新脚本另用 `--root` 指向实际游戏目录。启动器卡住看[更新与修复](update.md)。
 4. 采用窗口模式，助手等比缩小后的预览需为 1120 × 655。将比赛中显示的本人队名写到 `.local/team.txt`，单行纯文本，供客场和冠军赛识别。队名或队徽变化要重新核对主客方。
 5. 执行 `python3 -B scripts/game_power.py status`。确认无占用后，按 [PC 手册](pc.md)试一场。先验证结算和退出，再安排连续任务。

@@ -39,6 +39,19 @@ class MobileEvent(unittest.TestCase):
         self.assertEqual(event.page([word(t) for t in ("主页", "比赛", "商城", "俱乐部", "签约")])[0], "主页")
         self.assertEqual(event.page([word("赛事总览", 735, 195)])[0], "赛事总览")
 
+    def test_promo_close_without_ocr_x(self):
+        tabs = [word(t) for t in ("推荐", "福利", "社区")]
+        im = Image.new("RGB", event.SIZE, "white")
+        self.assertIsNone(event.page(tabs, im)[1])
+        draw = ImageDraw.Draw(im)
+        draw.rectangle((1390, 50, 1440, 100), fill="black")
+        for dx in (-12, 12):
+            draw.line((1416-dx, 65, 1416+dx, 89), fill="white", width=5)
+        self.assertEqual(event.page(tabs, im), ("活动公告", (1416, 77)))
+        self.assertIsNone(event.page(tabs[:-1], im)[1])
+        with self.assertRaises(SystemExit):
+            event.page(tabs + [word("验证码")], im)
+
     def test_only_daily_row(self):
         self.assertEqual(event.page([word("获得賽事币", 970, 125)])[0], "任务")
         words = panel(2, 300)

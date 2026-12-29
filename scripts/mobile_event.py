@@ -25,7 +25,19 @@ def center(w):
     return round(w["x"] + w["w"]/2), round(w["y"] + w["h"]/2)
 
 
-def page(words):
+def promo_close(image):
+    """White X on the 1478 × 859 recommendation panel, often absent from OCR."""
+    if image is None or image.size != SIZE:
+        return False
+
+    def white(dx, dy):
+        return min(image.getpixel((1416 + dx, 77 + dy))[:3]) > 160
+
+    return (white(0, 0) and all(white(x, y) for x in (-10, 10) for y in (-10, 10))
+            and not any(white(x, y) for x, y in ((0, 12), (0, -12), (12, 0), (-12, 0))))
+
+
+def page(words, image=None):
     ready.stage(words)
     labels = {label(w) for w in words}
     if {"领取成功", "确定", "请前往收件箱收取物品"} <= labels and any(
@@ -34,7 +46,11 @@ def page(words):
         ok = mobile.locate(words, "确定")
         if ok and 660 < ok[0] < 810 and 650 < ok[1] < 740:
             return "赛事币回执", ok
+    if {"推荐", "福利", "社区"} <= labels and promo_close(image):
+        return "活动公告", (1416, 77)
     if {"登录活动", "每日福利", "每日任务"} <= labels:
+        if promo_close(image):
+            return "推荐", (1416, 77)
         if any(label(w) in ("X", "×", "x") and
                center(w)[0] > 1380 and 45 < center(w)[1] < 110 for w in words):
             return "推荐", (1414, 78)
@@ -139,7 +155,7 @@ def run(frame, folder):
         image.save(frame, quality=94)
         words = json.loads(subprocess.check_output([mobile.OCR, frame, "--json"], timeout=8))
         check()
-        state, point = page(words)
+        state, point = page(words, image)
         if state == "赛事币回执" and state not in sent:
             save("success")
             click(point)
@@ -197,7 +213,7 @@ def run(frame, folder):
             deadline = time.monotonic() + 10
         else:
             time.sleep(.6)
-    raise SystemExit("未核实今日观赛进度，请重新检查任务面板")
+    raise SystemExit("未核实今日观赛进度，AI 核对当前弹窗、入口与任务行，处理后从原目录续跑")
 
 
 def main():

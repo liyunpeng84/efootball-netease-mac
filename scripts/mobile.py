@@ -71,7 +71,7 @@ def league_report(first, second, total):
 
 def locate(words, name):
     if any(key in label(w["text"]) for key in BLOCKED for w in words):
-        raise SystemExit("发现需人工确认的页面，停止")
+        raise SystemExit("未自动点击，AI 核对弹窗和目标按钮后接续")
     if name == "客场确认":
         if league_page(words) != "客场已推进":
             return None

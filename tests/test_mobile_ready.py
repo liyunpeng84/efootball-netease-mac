@@ -36,7 +36,7 @@ class MobileReady(unittest.TestCase):
     def test_modal_and_login(self):
         self.assertEqual(self.run_frames([words("版本号", "玩家ID", "健康游戏忠告", "取消")],
                                          start=True), (1,0))
-        with self.assertRaisesRegex(SystemExit, "本人"):
+        with self.assertRaisesRegex(SystemExit, "验证码"):
             self.run_frames([words("验证码")], start=True)
 
     def test_kickoff_requires_moving_clock_and_same_teams(self):
