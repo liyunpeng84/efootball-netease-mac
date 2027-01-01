@@ -6,7 +6,7 @@
 
 | 目标 | 命令 | 怎么验收 |
 |---|---|---|
-| 普通天梯一场 | `python3 -B scripts/run_matches.py ladder` | 正式结算，再查主页星数和积分 |
+| 普通天梯一场 | `python3 -B scripts/run_matches.py ladder` | [先核对阵容](#普通天梯教练赛阵容)，结算后查星数和积分 |
 | 只查巅峰名额 | `python3 -B scripts/run_matches.py peak --inspect` | 会开游戏，读取剩余名额后退出 |
 | 巅峰最多五场 | `python3 -B scripts/run_matches.py peak --matches 5` | 按组结算与周名额变化对账 |
 | 巡回达到总分 | `python3 -B scripts/run_matches.py tour --points 5000` | 已有活动积分计入，达到即停 |
@@ -14,6 +14,16 @@
 | 编号挑战赛 | `python3 -B scripts/run_matches.py challenge` | 逐关核对条件，直到活动卡出现绿勾 |
 | 晋级挑战一场 | `python3 -B scripts/run_matches.py promotion --matches 1` | 看通关提示、下一关或累计奖励变化 |
 | 冠军赛 | `python3 -B scripts/run_matches.py championship` | 继续当前赛程至本届结束，勿点重置 |
+
+## 普通天梯教练赛阵容
+
+普通天梯与手游可能同步当前阵容。切换设备或调整阵容后，上次选中的预设可能已经变了。
+
+1. 在本机 `.local/个人要求.md` 写明普通天梯的阵容预设全名。未指定时沿用当前阵容。
+2. 新申请普通天梯教练赛前，由 AI 或操作者打开「阵容 → 阵容列表」，比对选中标记和预设全名。已选对就返回。选错时切到指定预设，返回后再次确认。名称被截断时展开或滚动列表核实，不按位置猜测，也不覆盖预设。
+3. 核对后再运行比赛命令。脚本不会自动按名称切换阵容。接续已申请的比赛时先完成原场，下次申请前再检查。
+
+**教练巅峰赛**沿用独立固定阵容，跳过上述步骤，不套用普通天梯预设。
 
 ## 点过开始游戏后如何确认登录
 
