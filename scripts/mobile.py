@@ -14,7 +14,7 @@ from runtime_paths import ROOT, SCRIPTS, exclusive, run_path
 
 GAME = SCRIPTS / "mobile/game"
 OCR = SCRIPTS / "coach_tools/ocr"
-BUTTONS = ("下一步", "教练入场", "前往比赛", "活动设置", "返回", "继续参赛", "亲自指挥", "推进日程", "教练模式", "客场确认")
+BUTTONS = ("下一步", "教练入场", "前往比赛", "活动设置", "返回", "继续参赛", "亲自指挥", "托管比赛", "推进日程", "教练模式", "客场确认")
 BLOCKED = ("登录", "验证码", "用户协议", "支付", "购买", "放弃比赛", "消耗金币")
 
 
@@ -64,7 +64,7 @@ def league_report(first, second, total):
     print(page, "官方完成数", f"{count}/{total}" if count is not None and count == first[1] else "待核",
           "余额", f"{funds}万" if funds is not None and funds == first[2] else "待核")
     print({"客场已推进": "按对手和日程记待结算，只点客场确认，不补赛、不加完成数",
-           "主场选择": "核对新对阵和历史申请后选亲自指挥，客场待结算可单列",
+           "主场选择": "核对新对阵和历史申请，按目标选亲自指挥或托管比赛，客场待结算可单列",
            "联赛主页": "按授权核对市场、余额和库存，再推进日程",
            "日历": "检查当前日程，日历上的客场字样不是新回执"}[page])
 
@@ -76,14 +76,15 @@ def locate(words, name):
         if league_page(words) != "客场已推进":
             return None
         name = "确认"
-    elif name == "亲自指挥" and league_page(words) != "主场选择":
+    elif name in ("亲自指挥", "托管比赛") and league_page(words) != "主场选择":
         return None
     elif name == "推进日程" and league_page(words) not in ("日历", "联赛主页"):
         return None
     elif name == "返回" and any(k in label(w["text"]) for w in words
                               for k in ("亲自指挥", "托管比赛", "已为您推进", "等待主场队伍比赛")):
         return None
-    found = [w for w in words if label(w["text"]) == name]
+    targets = {name, "托管比赛●"} if name == "托管比赛" else {name}
+    found = [w for w in words if label(w["text"]) in targets]
     if len(found) > 1:
         raise SystemExit("同名按钮不唯一，请看图核对")
     if found:

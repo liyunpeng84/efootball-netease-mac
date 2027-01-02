@@ -204,6 +204,12 @@ class LeagueSchedule(unittest.TestCase):
         home = self.words("对阵","托管比赛●","亲自指挥","＜返回","推进日程","完成16/38场","750.0万")
         self.assertEqual(mobile.league_info(home,(1280,800),38), ("主场选择",16,750))
         self.assertIsNotNone(mobile.locate(home,"亲自指挥"))
+        self.assertIsNotNone(mobile.locate(home,"托管比赛"))
+        self.assertIsNone(mobile.locate(self.words("托管比赛"),"托管比赛"))
+        with self.assertRaises(SystemExit):
+            mobile.locate(home + self.words("托管比赛"),"托管比赛")
+        with self.assertRaises(SystemExit):
+            mobile.locate(home + self.words("购买"),"托管比赛")
         for button in ("返回","推进日程","客场确认"):
             self.assertIsNone(mobile.locate(home,button))
 
